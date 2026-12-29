@@ -44,6 +44,9 @@ jobs:
           file: ./Dockerfile
           platforms: linux/amd64
           push: true
+          build-args: |
+            BUILD_PIPELINE=1
+            CHECK_3RD_API=0
           tags: |
             ${{ env.IMAGE_NAME }}:dev
             ${{ env.IMAGE_NAME }}:${{ github.sha }}
