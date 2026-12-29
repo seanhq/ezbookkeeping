@@ -5,6 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
+	"github.com/mayswind/ezbookkeeping/pkg/errs"
 	"github.com/mayswind/ezbookkeeping/pkg/models"
 )
 
@@ -215,4 +216,80 @@ func TestGetAccountOrSubAccountIdsByAccountName_MatchMultiple(t *testing.T) {
 	assert.NotContains(t, actualAccountMap, int64(2001))
 	assert.NotContains(t, actualAccountMap, int64(3001))
 	assert.NotContains(t, actualAccountMap, int64(4001))
+}
+
+func TestGetAccountBalanceAdjustment(t *testing.T) {
+	tests := []struct {
+		name            string
+		oldBalance      int64
+		newBalance      int64
+		expectedType    models.TransactionDbType
+		expectedAmount  int64
+		expectedApplied bool
+	}{
+		{
+			name:            "balance unchanged",
+			oldBalance:      1000,
+			newBalance:      1000,
+			expectedApplied: false,
+		},
+		{
+			name:            "asset balance increases",
+			oldBalance:      1000,
+			newBalance:      1500,
+			expectedType:    models.TRANSACTION_DB_TYPE_INCOME,
+			expectedAmount:  500,
+			expectedApplied: true,
+		},
+		{
+			name:            "asset balance decreases",
+			oldBalance:      1000,
+			newBalance:      600,
+			expectedType:    models.TRANSACTION_DB_TYPE_EXPENSE,
+			expectedAmount:  400,
+			expectedApplied: true,
+		},
+		{
+			name:            "liability becomes more negative",
+			oldBalance:      -1000,
+			newBalance:      -1600,
+			expectedType:    models.TRANSACTION_DB_TYPE_EXPENSE,
+			expectedAmount:  600,
+			expectedApplied: true,
+		},
+		{
+			name:            "liability becomes less negative",
+			oldBalance:      -1600,
+			newBalance:      -1000,
+			expectedType:    models.TRANSACTION_DB_TYPE_INCOME,
+			expectedAmount:  600,
+			expectedApplied: true,
+		},
+		{
+			name:            "maximum transaction amount",
+			oldBalance:      0,
+			newBalance:      models.MaximumTransactionAmount,
+			expectedType:    models.TRANSACTION_DB_TYPE_INCOME,
+			expectedAmount:  models.MaximumTransactionAmount,
+			expectedApplied: true,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			actualType, actualAmount, actualApplied, err := getAccountBalanceAdjustment(test.oldBalance, test.newBalance)
+
+			assert.NoError(t, err)
+			assert.Equal(t, test.expectedApplied, actualApplied)
+			assert.Equal(t, test.expectedType, actualType)
+			assert.Equal(t, test.expectedAmount, actualAmount)
+		})
+	}
+}
+
+func TestGetAccountBalanceAdjustment_AmountTooLarge(t *testing.T) {
+	_, _, applied, err := getAccountBalanceAdjustment(-models.MaximumTransactionAmount, models.MaximumTransactionAmount)
+
+	assert.Equal(t, errs.ErrAmountInvalid, err)
+	assert.False(t, applied)
 }

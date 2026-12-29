@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { AccountCategory } from '@/core/account.ts';
+import { AccountCategory, AccountType } from '@/core/account.ts';
 
 import { Account } from '@/models/account.ts';
 
@@ -126,5 +126,45 @@ describe('Account.compareTo', () => {
         expect(secondChild.compareTo(firstChild, { [AccountCategory.Cash.type]: 1 }, { '1': firstParent })).toBeGreaterThan(0);
         expect(firstChild.compareTo(secondChild, { [AccountCategory.Cash.type]: 1 }, { '2': secondParent })).toBeLessThan(0);
         expect(secondChild.compareTo(firstChild, { [AccountCategory.Cash.type]: 1 }, { '2': secondParent })).toBeGreaterThan(0);
+    });
+});
+
+describe('Account.toModifyRequest', () => {
+    it('should include the balance of an existing single account', () => {
+        const account = createAccount('1', AccountCategory.Cash.type, 1);
+        account.numericBalance = 12345;
+
+        const request = account.toModifyRequest('session');
+
+        expect(request.balance).toBe('12345');
+        expect(request.balanceTime).toBeUndefined();
+    });
+
+    it('should not include the balance of a parent account with sub-accounts', () => {
+        const parent = createAccount('1', AccountCategory.Cash.type, 1);
+        parent.type = AccountType.MultiSubAccounts.type;
+        parent.numericBalance = 12345;
+        parent.subAccounts = [
+            createAccount('11', AccountCategory.Cash.type, 1, '1')
+        ];
+
+        const request = parent.toModifyRequest('session');
+
+        expect(request.balance).toBeUndefined();
+        expect(request.subAccounts).toHaveLength(1);
+        expect(request.subAccounts?.[0]?.balance).toBe('0');
+    });
+
+    it('should include the balance of an existing sub-account without its balance time', () => {
+        const parent = createAccount('1', AccountCategory.Cash.type, 1);
+        parent.type = AccountType.MultiSubAccounts.type;
+        const subAccount = createAccount('11', AccountCategory.Cash.type, 1, '1');
+        subAccount.numericBalance = 67890;
+        subAccount.balanceTime = 123456789;
+
+        const request = subAccount.toModifyRequest('session', undefined, parent);
+
+        expect(request.balance).toBe('67890');
+        expect(request.balanceTime).toBeUndefined();
     });
 });

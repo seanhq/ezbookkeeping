@@ -433,12 +433,22 @@ func (a *AccountsApi) AccountModifyHandler(c *core.WebContext) (any, *errs.Error
 		return nil, errs.ErrAccountNotFound
 	}
 
-	if accountModifyReq.Balance != nil {
-		return nil, errs.ErrNotSupportedChangeBalance
-	}
-
 	if accountModifyReq.BalanceTime != nil {
 		return nil, errs.ErrNotSupportedChangeBalanceTime
+	}
+
+	if mainAccount.Type == models.ACCOUNT_TYPE_MULTI_SUB_ACCOUNTS && accountModifyReq.Balance != nil {
+		return nil, errs.ErrParentAccountCannotSetBalance
+	}
+
+	if accountModifyReq.AutoGenerateTransaction {
+		if accountModifyReq.IncomeCategoryId <= 0 {
+			return nil, errs.ErrAutoGenerateIncomeTransactionCategoryNotSet
+		}
+
+		if accountModifyReq.ExpenseCategoryId <= 0 {
+			return nil, errs.ErrAutoGenerateExpenseTransactionCategoryNotSet
+		}
 	}
 
 	updateMainAccountCurrency := false
@@ -520,10 +530,6 @@ func (a *AccountsApi) AccountModifyHandler(c *core.WebContext) (any, *errs.Error
 
 				if subAccountReq.Currency != nil && subAccount.Currency != *subAccountReq.Currency {
 					return nil, errs.ErrNotSupportedChangeCurrency
-				}
-
-				if subAccountReq.Balance != nil {
-					return nil, errs.ErrNotSupportedChangeBalance
 				}
 
 				if subAccountReq.BalanceTime != nil {
@@ -662,7 +668,7 @@ func (a *AccountsApi) AccountModifyHandler(c *core.WebContext) (any, *errs.Error
 		}
 	}
 
-	err = a.accounts.ModifyAccounts(c, mainAccount, toUpdateAccounts, toAddAccounts, toAddAccountBalanceTimes, toDeleteAccountIds, updateMainAccountCurrency, clientTimezone)
+	err = a.accounts.ModifyAccounts(c, mainAccount, toUpdateAccounts, toAddAccounts, toAddAccountBalanceTimes, toDeleteAccountIds, updateMainAccountCurrency, clientTimezone, accountModifyReq.AutoGenerateTransaction, accountModifyReq.IncomeCategoryId, accountModifyReq.ExpenseCategoryId)
 
 	if err != nil {
 		log.Errorf(c, "[accounts.AccountModifyHandler] failed to update account \"id:%d\" for user \"uid:%d\", because %s", accountModifyReq.Id, uid, err.Error())
@@ -683,7 +689,6 @@ func (a *AccountsApi) AccountModifyHandler(c *core.WebContext) (any, *errs.Error
 
 		account.Type = oldAccount.Type
 		account.ParentAccountId = oldAccount.ParentAccountId
-		account.Balance = oldAccount.Balance
 
 		accountResp := account.ToAccountInfoResponse()
 		accountRespMap[accountResp.Id] = accountResp
@@ -978,6 +983,7 @@ func (a *AccountsApi) getToUpdateAccount(user *models.User, accountModifyReq *mo
 		IconType:     accountModifyReq.IconType,
 		Color:        accountModifyReq.Color,
 		Currency:     oldAccount.Currency,
+		Balance:      oldAccount.Balance,
 		Comment:      accountModifyReq.Comment,
 		Extend:       newAccountExtend,
 		Hidden:       accountModifyReq.Hidden,
@@ -987,12 +993,23 @@ func (a *AccountsApi) getToUpdateAccount(user *models.User, accountModifyReq *mo
 		newAccount.Currency = *accountModifyReq.Currency
 	}
 
+	if accountModifyReq.Balance != nil && *accountModifyReq.Balance != "" {
+		balance, err := utils.StringToInt64(*accountModifyReq.Balance)
+
+		if err != nil {
+			return nil, errs.ErrIncompleteOrIncorrectSubmission
+		}
+
+		newAccount.Balance = balance
+	}
+
 	if newAccount.Name != oldAccount.Name ||
 		newAccount.Category != oldAccount.Category ||
 		newAccount.Icon != oldAccount.Icon ||
 		newAccount.IconType != oldAccount.IconType ||
 		newAccount.Color != oldAccount.Color ||
 		newAccount.Currency != oldAccount.Currency ||
+		newAccount.Balance != oldAccount.Balance ||
 		newAccount.Comment != oldAccount.Comment ||
 		newAccount.Hidden != oldAccount.Hidden {
 		return newAccount, nil

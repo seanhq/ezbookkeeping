@@ -143,7 +143,7 @@
                                 </v-col>
                                 <v-col cols="12" :md="((canShowBalanceTime && selectedAccount.numericBalance) || canShowLastReconciledTime) ? 6 : 12"
                                        v-if="account.type === AccountType.SingleAccount.type || currentAccountIndex >= 0">
-                                    <amount-input :disabled="loading || submitting || (!!editAccountId && !isNewAccount(selectedAccount))"
+                                    <amount-input :disabled="loading || submitting"
                                                   :persistent-placeholder="true"
                                                   :currency="selectedAccount.currency"
                                                   :show-currency="true"
@@ -173,6 +173,47 @@
                                         @clear:model-value="selectedAccount.lastReconciledTime = undefined"
                                         @error="onShowDateTimeError" />
                                 </v-col>
+                                <v-col cols="12" v-if="editAccountId">
+                                    <v-switch :disabled="loading || submitting"
+                                              hide-details
+                                              :label="tt('Auto Generate Income/Expense Records')"
+                                              v-model="autoGenerateTransaction"/>
+                                    <div class="text-caption text-medium-emphasis">{{ tt('If checked, income/expense records are generated for balance differences; otherwise only the account balance is changed') }}</div>
+                                </v-col>
+                                <template v-if="editAccountId && autoGenerateTransaction">
+                                    <v-col cols="12" md="6">
+                                        <two-column-select primary-key-field="id" primary-value-field="id" primary-title-field="name"
+                                                           primary-icon-field="icon" primary-icon-type-field="iconType" primary-icon-type="category" primary-color-field="color"
+                                                           primary-hidden-field="hidden" primary-sub-items-field="subCategories"
+                                                           secondary-key-field="id" secondary-value-field="id" secondary-title-field="name"
+                                                           secondary-icon-field="icon" secondary-icon-type-field="iconType" secondary-icon-type="category" secondary-color-field="color"
+                                                           secondary-hidden-field="hidden"
+                                                           :disabled="loading || submitting"
+                                                           :enable-filter="true" :filter-placeholder="tt('Find category')" :filter-no-items-text="tt('No available category')"
+                                                           :show-selection-primary-text="true"
+                                                           :custom-selection-primary-text="getTransactionPrimaryCategoryName(incomeCategoryId, allTransactionCategories[CategoryType.Income])"
+                                                           :custom-selection-secondary-text="getTransactionSecondaryCategoryName(incomeCategoryId, allTransactionCategories[CategoryType.Income])"
+                                                           :label="tt('Income Category')" :placeholder="tt('Income Category')"
+                                                           :items="allTransactionCategories[CategoryType.Income] || []"
+                                                           v-model="incomeCategoryId"></two-column-select>
+                                    </v-col>
+                                    <v-col cols="12" md="6">
+                                        <two-column-select primary-key-field="id" primary-value-field="id" primary-title-field="name"
+                                                           primary-icon-field="icon" primary-icon-type-field="iconType" primary-icon-type="category" primary-color-field="color"
+                                                           primary-hidden-field="hidden" primary-sub-items-field="subCategories"
+                                                           secondary-key-field="id" secondary-value-field="id" secondary-title-field="name"
+                                                           secondary-icon-field="icon" secondary-icon-type-field="iconType" secondary-icon-type="category" secondary-color-field="color"
+                                                           secondary-hidden-field="hidden"
+                                                           :disabled="loading || submitting"
+                                                           :enable-filter="true" :filter-placeholder="tt('Find category')" :filter-no-items-text="tt('No available category')"
+                                                           :show-selection-primary-text="true"
+                                                           :custom-selection-primary-text="getTransactionPrimaryCategoryName(expenseCategoryId, allTransactionCategories[CategoryType.Expense])"
+                                                           :custom-selection-secondary-text="getTransactionSecondaryCategoryName(expenseCategoryId, allTransactionCategories[CategoryType.Expense])"
+                                                           :label="tt('Expense Category')" :placeholder="tt('Expense Category')"
+                                                           :items="allTransactionCategories[CategoryType.Expense] || []"
+                                                           v-model="expenseCategoryId"></two-column-select>
+                                    </v-col>
+                                </template>
                                 <v-col cols="12" md="12">
                                     <v-textarea
                                         type="text"
@@ -225,9 +266,12 @@ import { useAccountEditPageBase } from '@/views/base/accounts/AccountEditPageBas
 import { useUserStore } from '@/stores/user.ts';
 import { useAccountsStore } from '@/stores/account.ts';
 import { useDesktopPageStore } from '@/stores/desktopPage.ts';
+import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
+import { useTransactionsStore } from '@/stores/transaction.ts';
 
 import { itemAndIndex } from '@/core/base.ts';
 import { AccountType, AccountCategory } from '@/core/account.ts';
+import { CategoryType } from '@/core/category.ts';
 import { ALL_ACCOUNT_ICONS } from '@/consts/icon.ts';
 import { ALL_ACCOUNT_COLORS } from '@/consts/color.ts';
 import { ACCOUNT_CURRENCY_NOT_SET_VALUE } from '@/consts/currency.ts';
@@ -235,6 +279,10 @@ import { ACCOUNT_CURRENCY_NOT_SET_VALUE } from '@/consts/currency.ts';
 import { Account } from '@/models/account.ts';
 
 import { isNumber, isEquals } from '@/lib/common.ts';
+import {
+    getTransactionPrimaryCategoryName,
+    getTransactionSecondaryCategoryName
+} from '@/lib/category.ts';
 import { getCurrentUnixTime } from '@/lib/datetime.ts';
 import { generateRandomUUID } from '@/lib/misc.ts';
 
@@ -258,6 +306,9 @@ const {
     submitting,
     account,
     subAccounts,
+    autoGenerateTransaction,
+    incomeCategoryId,
+    expenseCategoryId,
     useLastReconciledTime,
     title,
     saveButtonTitle,
@@ -265,6 +316,7 @@ const {
     inputIsEmpty,
     allAccountCategories,
     allAccountTypes,
+    allTransactionCategories,
     allAvailableMonthDays,
     getCurrentUnixTimeForNewAccount,
     getDefaultTimezoneOffsetMinutes,
@@ -273,12 +325,15 @@ const {
     updateAccountLastReconciledTime,
     isNewAccount,
     addSubAccount,
-    setAccount
+    setAccount,
+    resetAccountBalanceAdjustment
 } = useAccountEditPageBase();
 
 const userStore = useUserStore();
 const accountsStore = useAccountsStore();
 const desktopPageStore = useDesktopPageStore();
+const transactionCategoriesStore = useTransactionCategoriesStore();
+const transactionsStore = useTransactionsStore();
 
 const confirmDialog = useTemplateRef<ConfirmDialogType>('confirmDialog');
 
@@ -332,6 +387,8 @@ function open(options?: { id?: string, currentAccount?: Account, category?: numb
     subAccounts.value = [];
     currentAccountIndex.value = -1;
     clientSessionId.value = generateRandomUUID();
+    resetAccountBalanceAdjustment();
+    transactionCategoriesStore.loadAllCategories({ force: false });
 
     if (options && options.id) {
         if (options.currentAccount) {
@@ -388,9 +445,21 @@ function save(): void {
         account: account.value,
         subAccounts: subAccounts.value,
         isEdit: !!editAccountId.value,
-        clientSessionId: clientSessionId.value
+        clientSessionId: clientSessionId.value,
+        autoGenerateTransaction: autoGenerateTransaction.value,
+        incomeCategoryId: incomeCategoryId.value,
+        expenseCategoryId: expenseCategoryId.value
     }).then(() => {
         submitting.value = false;
+
+        if (autoGenerateTransaction.value) {
+            transactionsStore.updateStoreInvalidState({
+                transactionList: true,
+                reconciliationStatement: true,
+                statistics: true,
+                explorer: true
+            });
+        }
 
         let message = 'You have saved this account';
 

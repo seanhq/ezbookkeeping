@@ -137,6 +137,9 @@ type AccountModifyRequest struct {
 	CreditCardLimit         string                  `json:"creditCardLimit" binding:"omitempty,validTransactionAmount"`
 	Hidden                  bool                    `json:"hidden"`
 	SubAccounts             []*AccountModifyRequest `json:"subAccounts" binding:"omitempty"`
+	AutoGenerateTransaction bool                    `json:"autoGenerateTransaction"`
+	IncomeCategoryId        int64                   `json:"incomeCategoryId,string"`
+	ExpenseCategoryId       int64                   `json:"expenseCategoryId,string"`
 	ClientSessionId         string                  `json:"clientSessionId"`
 }
 

@@ -48,6 +48,78 @@
             </f7-list-item>
         </f7-list>
 
+        <f7-list strong inset dividers class="margin-vertical-half" v-if="!loading && editAccountId">
+            <f7-list-item :title="tt('Auto Generate Income/Expense Records')">
+                <template #after>
+                    <f7-toggle :checked="autoGenerateTransaction" @toggle:change="autoGenerateTransaction = $event"></f7-toggle>
+                </template>
+            </f7-list-item>
+            <f7-list-item
+                class="list-item-with-header-and-title list-item-title-hide-overflow"
+                link="#" no-chevron
+                :class="{ 'disabled': !hasVisibleIncomeCategories }"
+                :header="tt('Income Category')"
+                @click="showIncomeCategorySheet = true"
+                v-if="autoGenerateTransaction"
+            >
+                <template #title>
+                    <div class="list-item-custom-title" v-if="hasVisibleIncomeCategories">
+                        <span>{{ getTransactionPrimaryCategoryName(incomeCategoryId, allTransactionCategories[CategoryType.Income]) }}</span>
+                        <f7-icon class="category-separate-icon icon-with-direction" f7="chevron_right"></f7-icon>
+                        <span>{{ getTransactionSecondaryCategoryName(incomeCategoryId, allTransactionCategories[CategoryType.Income]) }}</span>
+                    </div>
+                    <div class="list-item-custom-title" v-else>
+                        <span>{{ tt('None') }}</span>
+                    </div>
+                </template>
+                <tree-view-selection-sheet primary-key-field="id" primary-title-field="name"
+                                           primary-icon-field="icon" primary-icon-type-field="iconType" primary-icon-type="category" primary-color-field="color"
+                                           primary-hidden-field="hidden" primary-sub-items-field="subCategories"
+                                           secondary-key-field="id" secondary-value-field="id" secondary-title-field="name"
+                                           secondary-icon-field="icon" secondary-icon-type-field="iconType" secondary-icon-type="category" secondary-color-field="color"
+                                           secondary-hidden-field="hidden"
+                                           :enable-filter="true" :filter-placeholder="tt('Find category')" :filter-no-items-text="tt('No available category')"
+                                           :items="allTransactionCategories[CategoryType.Income]"
+                                           v-model:show="showIncomeCategorySheet"
+                                           v-model="incomeCategoryId">
+                </tree-view-selection-sheet>
+            </f7-list-item>
+            <f7-list-item
+                class="list-item-with-header-and-title list-item-title-hide-overflow"
+                link="#" no-chevron
+                :class="{ 'disabled': !hasVisibleExpenseCategories }"
+                :header="tt('Expense Category')"
+                @click="showExpenseCategorySheet = true"
+                v-if="autoGenerateTransaction"
+            >
+                <template #title>
+                    <div class="list-item-custom-title" v-if="hasVisibleExpenseCategories">
+                        <span>{{ getTransactionPrimaryCategoryName(expenseCategoryId, allTransactionCategories[CategoryType.Expense]) }}</span>
+                        <f7-icon class="category-separate-icon icon-with-direction" f7="chevron_right"></f7-icon>
+                        <span>{{ getTransactionSecondaryCategoryName(expenseCategoryId, allTransactionCategories[CategoryType.Expense]) }}</span>
+                    </div>
+                    <div class="list-item-custom-title" v-else>
+                        <span>{{ tt('None') }}</span>
+                    </div>
+                </template>
+                <tree-view-selection-sheet primary-key-field="id" primary-title-field="name"
+                                           primary-icon-field="icon" primary-icon-type-field="iconType" primary-icon-type="category" primary-color-field="color"
+                                           primary-hidden-field="hidden" primary-sub-items-field="subCategories"
+                                           secondary-key-field="id" secondary-value-field="id" secondary-title-field="name"
+                                           secondary-icon-field="icon" secondary-icon-type-field="iconType" secondary-icon-type="category" secondary-color-field="color"
+                                           secondary-hidden-field="hidden"
+                                           :enable-filter="true" :filter-placeholder="tt('Find category')" :filter-no-items-text="tt('No available category')"
+                                           :items="allTransactionCategories[CategoryType.Expense]"
+                                           v-model:show="showExpenseCategorySheet"
+                                           v-model="expenseCategoryId">
+                </tree-view-selection-sheet>
+            </f7-list-item>
+        </f7-list>
+
+        <f7-block class="no-padding margin-horizontal margin-bottom-half" v-if="!loading && editAccountId">
+            <div class="text-color-gray">{{ tt('If checked, income/expense records are generated for balance differences; otherwise only the account balance is changed') }}</div>
+        </f7-block>
+
         <f7-list strong inset dividers class="margin-vertical skeleton-text" v-if="loading">
             <f7-list-input label="Account Name" placeholder="Your account name"></f7-list-input>
             <f7-list-item class="list-item-with-header-and-title list-item-with-multi-item">
@@ -223,7 +295,6 @@
             <f7-list-item
                 link="#" no-chevron
                 class="list-item-with-header-and-title"
-                :class="{ 'disabled': editAccountId }"
                 :header="account.isLiability ? tt('Account Outstanding Balance') : tt('Account Balance')"
                 :title="formatAccountDisplayBalance(account)"
                 @click="accountContext.showBalanceSheet = true"
@@ -546,7 +617,6 @@
                 <f7-list-item
                     link="#" no-chevron
                     class="list-item-with-header-and-title"
-                    :class="{ 'disabled': editAccountId && !isNewAccount(subAccount) }"
                     :header="account.isLiability ? tt('Sub-account Outstanding Balance') : tt('Sub-account Balance')"
                     :title="formatAccountDisplayBalance(subAccount)"
                     @click="subAccountContexts[idx]!.showBalanceSheet = true"
@@ -656,10 +726,13 @@ import { useI18nUIComponents, showLoading, hideLoading } from '@/lib/ui/mobile.t
 import { useAccountEditPageBase } from '@/views/base/accounts/AccountEditPageBase.ts';
 
 import { useAccountsStore } from '@/stores/account.ts';
+import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
+import { useTransactionsStore } from '@/stores/transaction.ts';
 
 import { itemAndIndex } from '@/core/base.ts';
 import type { LocalizedCurrencyInfo } from '@/core/currency.ts';
 import { AccountCategory, AccountType } from '@/core/account.ts';
+import { CategoryType } from '@/core/category.ts';
 import { ALL_ACCOUNT_ICONS } from '@/consts/icon.ts';
 import { ALL_ACCOUNT_COLORS } from '@/consts/color.ts';
 import { ACCOUNT_CURRENCY_NOT_SET_VALUE } from '@/consts/currency.ts';
@@ -668,6 +741,10 @@ import type { Account } from '@/models/account.ts';
 
 import { isDefined, findDisplayNameByType } from '@/lib/common.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
+import {
+    getTransactionPrimaryCategoryName,
+    getTransactionSecondaryCategoryName
+} from '@/lib/category.ts';
 import { getAccountIconType } from '@/lib/icon.ts';
 import {
     getTimezoneOffsetMinutes,
@@ -711,12 +788,18 @@ const {
     submitting,
     account,
     subAccounts,
+    autoGenerateTransaction,
+    incomeCategoryId,
+    expenseCategoryId,
     useLastReconciledTime,
     title,
     inputEmptyProblemMessage,
     inputIsEmpty,
     allAccountCategories,
     allAccountTypes,
+    allTransactionCategories,
+    hasVisibleIncomeCategories,
+    hasVisibleExpenseCategories,
     allAvailableMonthDays,
     getDefaultTimezoneOffsetMinutes,
     getAccountCreditCardStatementDate,
@@ -725,10 +808,13 @@ const {
     updateAccountLastReconciledTime,
     isNewAccount,
     addSubAccount,
-    setAccount
+    setAccount,
+    resetAccountBalanceAdjustment
 } = useAccountEditPageBase();
 
 const accountsStore = useAccountsStore();
+const transactionCategoriesStore = useTransactionCategoriesStore();
+const transactionsStore = useTransactionsStore();
 
 const DEFAULT_ACCOUNT_CONTEXT: AccountContext = {
     showIconSelectionSheet: false,
@@ -748,6 +834,8 @@ const subAccountToDelete = ref<Account | null>(null);
 const loadingError = ref<unknown | null>(null);
 const showAccountCategorySheet = ref<boolean>(false);
 const showAccountTypeSheet = ref<boolean>(false);
+const showIncomeCategorySheet = ref<boolean>(false);
+const showExpenseCategorySheet = ref<boolean>(false);
 const showMoreActionSheet = ref<boolean>(false);
 const showDeleteActionSheet = ref<boolean>(false);
 const showCreditCardLimitSheet = ref<boolean>(false);
@@ -781,6 +869,8 @@ function formatTime(unixTime?: number): string {
 function init(): void {
     const query = props.f7route.query;
     clientSessionId.value = generateRandomUUID();
+    resetAccountBalanceAdjustment();
+    transactionCategoriesStore.loadAllCategories({ force: false });
 
     if (query['id']) {
         loading.value = true;
@@ -827,10 +917,22 @@ function save(): void {
         account: account.value,
         subAccounts: subAccounts.value,
         isEdit: !!editAccountId.value,
-        clientSessionId: clientSessionId.value
+        clientSessionId: clientSessionId.value,
+        autoGenerateTransaction: autoGenerateTransaction.value,
+        incomeCategoryId: incomeCategoryId.value,
+        expenseCategoryId: expenseCategoryId.value
     }).then(() => {
         submitting.value = false;
         hideLoading();
+
+        if (autoGenerateTransaction.value) {
+            transactionsStore.updateStoreInvalidState({
+                transactionList: true,
+                reconciliationStatement: true,
+                statistics: true,
+                explorer: true
+            });
+        }
 
         if (!editAccountId.value) {
             showToast('You have added a new account');

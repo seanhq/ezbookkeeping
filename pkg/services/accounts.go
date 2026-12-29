@@ -2,6 +2,7 @@ package services
 
 import (
 	"fmt"
+	"math/big"
 	"strings"
 	"time"
 
@@ -366,10 +367,43 @@ func (s *AccountService) CreateAccounts(c core.Context, mainAccount *models.Acco
 	})
 }
 
+func getAccountBalanceAdjustment(oldBalance int64, newBalance int64) (models.TransactionDbType, int64, bool, error) {
+	if oldBalance == newBalance {
+		return 0, 0, false, nil
+	}
+
+	balanceDifference := new(big.Int).Sub(big.NewInt(newBalance), big.NewInt(oldBalance))
+	transactionType := models.TRANSACTION_DB_TYPE_EXPENSE
+
+	if balanceDifference.Sign() > 0 {
+		transactionType = models.TRANSACTION_DB_TYPE_INCOME
+	}
+
+	balanceDifference.Abs(balanceDifference)
+
+	if !balanceDifference.IsInt64() {
+		return 0, 0, false, errs.ErrNumericOverflow
+	} else if balanceDifference.Int64() > models.MaximumTransactionAmount {
+		return 0, 0, false, errs.ErrAmountInvalid
+	}
+
+	return transactionType, balanceDifference.Int64(), true, nil
+}
+
 // ModifyAccounts saves an existed account model to database
-func (s *AccountService) ModifyAccounts(c core.Context, mainAccount *models.Account, updateAccounts []*models.Account, addSubAccounts []*models.Account, addSubAccountBalanceTimes []int64, removeSubAccountIds []int64, updateMainAccountCurrency bool, clientTimezone *time.Location) error {
+func (s *AccountService) ModifyAccounts(c core.Context, mainAccount *models.Account, updateAccounts []*models.Account, addSubAccounts []*models.Account, addSubAccountBalanceTimes []int64, removeSubAccountIds []int64, updateMainAccountCurrency bool, clientTimezone *time.Location, autoGenerateTransaction bool, incomeCategoryId int64, expenseCategoryId int64) error {
 	if mainAccount.Uid <= 0 {
 		return errs.ErrUserIdInvalid
+	}
+
+	if autoGenerateTransaction {
+		if incomeCategoryId <= 0 {
+			return errs.ErrAutoGenerateIncomeTransactionCategoryNotSet
+		}
+
+		if expenseCategoryId <= 0 {
+			return errs.ErrAutoGenerateExpenseTransactionCategoryNotSet
+		}
 	}
 
 	needAccountUuidCount := uint16(len(addSubAccounts))
@@ -440,6 +474,22 @@ func (s *AccountService) ModifyAccounts(c core.Context, mainAccount *models.Acco
 	userDataDb := s.UserDataDB(mainAccount.Uid)
 
 	return userDataDb.DoTransaction(c, func(sess datastore.DatabaseSession) error {
+		oldBalances := make(map[int64]int64, len(updateAccounts))
+
+		for i := 0; i < len(updateAccounts); i++ {
+			account := updateAccounts[i]
+			oldAccount := &models.Account{}
+			has, err := sess.ID(account.AccountId).Where("uid=? AND deleted=?", account.Uid, false).Get(oldAccount)
+
+			if err != nil {
+				return err
+			} else if !has {
+				return errs.ErrAccountNotFound
+			}
+
+			oldBalances[account.AccountId] = oldAccount.Balance
+		}
+
 		// update accounts
 		for i := 0; i < len(updateAccounts); i++ {
 			account := updateAccounts[i]
@@ -447,6 +497,10 @@ func (s *AccountService) ModifyAccounts(c core.Context, mainAccount *models.Acco
 
 			if updateMainAccountCurrency && account.AccountId == mainAccount.AccountId {
 				updateColumns = append(updateColumns, "currency")
+			}
+
+			if !autoGenerateTransaction && account.Balance != oldBalances[account.AccountId] {
+				updateColumns = append(updateColumns, "balance")
 			}
 
 			updatedRows, err := sess.ID(account.AccountId).Cols(updateColumns...).Where("uid=? AND deleted=?", account.Uid, false).Update(account)
@@ -520,6 +574,55 @@ func (s *AccountService) ModifyAccounts(c core.Context, mainAccount *models.Acco
 				} else if createdRows < 1 {
 					log.Errorf(c, "[accounts.ModifyAccounts] failed to add transaction again")
 					return errs.ErrDatabaseOperationFailed
+				}
+			}
+		}
+
+		// generate balance adjustment transactions
+		if autoGenerateTransaction {
+			for i := 0; i < len(updateAccounts); i++ {
+				account := updateAccounts[i]
+				oldBalance := oldBalances[account.AccountId]
+
+				transactionType, amount, hasBalanceAdjustment, err := getAccountBalanceAdjustment(oldBalance, account.Balance)
+
+				if err != nil {
+					return err
+				} else if !hasBalanceAdjustment {
+					continue
+				}
+
+				categoryId := expenseCategoryId
+
+				if transactionType == models.TRANSACTION_DB_TYPE_INCOME {
+					categoryId = incomeCategoryId
+				}
+
+				transactionId := s.GenerateUuid(uuid.UUID_TYPE_TRANSACTION)
+
+				if transactionId < 1 {
+					return errs.ErrSystemIsBusy
+				}
+
+				transaction := &models.Transaction{
+					TransactionId:     transactionId,
+					Uid:               mainAccount.Uid,
+					Deleted:           false,
+					Type:              transactionType,
+					CategoryId:        categoryId,
+					TransactionTime:   utils.GetMinTransactionTimeFromUnixTime(now),
+					TimezoneUtcOffset: utils.GetTimezoneOffsetMinutes(now, clientTimezone),
+					AccountId:         account.AccountId,
+					Amount:            amount,
+					CreatedUnixTime:   now,
+					UpdatedUnixTime:   now,
+				}
+
+				err = Transactions.doCreateTransaction(c, userDataDb, sess, transaction, nil, nil, nil, nil, nil)
+
+				if err != nil {
+					log.Errorf(c, "[accounts.ModifyAccounts] failed to create balance adjustment transaction for account \"id:%d\" of user \"uid:%d\", because %s", account.AccountId, mainAccount.Uid, err.Error())
+					return err
 				}
 			}
 		}

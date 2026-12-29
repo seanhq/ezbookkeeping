@@ -4,15 +4,18 @@ import { useI18n } from '@/locales/helpers.ts';
 
 import { useSettingsStore } from '@/stores/setting.ts';
 import { useUserStore } from '@/stores/user.ts';
+import { useTransactionCategoriesStore } from '@/stores/transactionCategory.ts';
 
 import type { TypeAndDisplayName } from '@/core/base.ts';
 import { AccountCategory, AccountType } from '@/core/account.ts';
 import type { LocalizedAccountCategory } from '@/core/account.ts';
+import { CategoryType } from '@/core/category.ts';
 import { ACCOUNT_CURRENCY_NOT_SET_VALUE } from '@/consts/currency.ts';
 
 import { Account } from '@/models/account.ts';
 
 import { isDefined, isNumber } from '@/lib/common.ts';
+import { getFirstVisibleCategoryId, getVisibleCategoryIdByNames } from '@/lib/category.ts';
 import { parseBigDecimal } from '@/lib/numeral.ts';
 import {
     getTimezoneOffsetMinutes,
@@ -32,6 +35,7 @@ export function useAccountEditPageBase() {
 
     const settingsStore = useSettingsStore();
     const userStore = useUserStore();
+    const transactionCategoriesStore = useTransactionCategoriesStore();
 
     const defaultAccountCategory = AccountCategory.values(settingsStore.appSettings.accountCategoryOrders)[0] ?? AccountCategory.Default;
 
@@ -41,6 +45,9 @@ export function useAccountEditPageBase() {
     const submitting = ref<boolean>(false);
     const account = ref<Account>(Account.createNewAccount(defaultAccountCategory, userStore.currentUserDefaultCurrency, getCurrentUnixTimeForNewAccount()));
     const subAccounts = ref<Account[]>([]);
+    const autoGenerateTransaction = ref<boolean>(false);
+    const incomeCategoryId = ref<string>('');
+    const expenseCategoryId = ref<string>('');
 
     const useLastReconciledTime = computed(() => userStore.currentUserUseLastReconciledTime);
 
@@ -77,6 +84,16 @@ export function useAccountEditPageBase() {
             }
         }
 
+        if (autoGenerateTransaction.value) {
+            if (!incomeCategoryId.value) {
+                return 'Income category for auto-generated records cannot be blank';
+            }
+
+            if (!expenseCategoryId.value) {
+                return 'Expense category for auto-generated records cannot be blank';
+            }
+        }
+
         return null;
     });
 
@@ -85,6 +102,19 @@ export function useAccountEditPageBase() {
     const customAccountCategoryOrder = computed<string>(() => settingsStore.appSettings.accountCategoryOrders);
     const allAccountCategories = computed<LocalizedAccountCategory[]>(() => getAllAccountCategories(customAccountCategoryOrder.value));
     const allAccountTypes = computed<TypeAndDisplayName[]>(() => getAllAccountTypes());
+    const allTransactionCategories = computed(() => transactionCategoriesStore.allTransactionCategories);
+    const allIncomeTransactionCategories = computed(() => allTransactionCategories.value[CategoryType.Income] || []);
+    const allExpenseTransactionCategories = computed(() => allTransactionCategories.value[CategoryType.Expense] || []);
+    const hasVisibleIncomeCategories = computed<boolean>(() => getFirstVisibleCategoryId(allIncomeTransactionCategories.value) !== '');
+    const hasVisibleExpenseCategories = computed<boolean>(() => getFirstVisibleCategoryId(allExpenseTransactionCategories.value) !== '');
+    const defaultIncomeCategoryId = computed<string>(() => {
+        return getVisibleCategoryIdByNames(allIncomeTransactionCategories.value, [tt('category.Other Income'), 'Other Income', '其他收入']) ||
+            getFirstVisibleCategoryId(allIncomeTransactionCategories.value);
+    });
+    const defaultExpenseCategoryId = computed<string>(() => {
+        return getVisibleCategoryIdByNames(allExpenseTransactionCategories.value, [tt('category.Other Expense'), 'Other Expense', '其他支出']) ||
+            getFirstVisibleCategoryId(allExpenseTransactionCategories.value);
+    });
 
     const allAvailableMonthDays = computed<TypeAndDisplayName[]>(() => {
         const allAvailableDays: TypeAndDisplayName[] = getAvailableMonthDays(28);
@@ -207,6 +237,12 @@ export function useAccountEditPageBase() {
         }
     }
 
+    function resetAccountBalanceAdjustment(): void {
+        autoGenerateTransaction.value = false;
+        incomeCategoryId.value = defaultIncomeCategoryId.value;
+        expenseCategoryId.value = defaultExpenseCategoryId.value;
+    }
+
     watch(() => account.value.category, (newValue, oldValue) => {
         account.value.setSuitableIcon(oldValue, newValue);
     });
@@ -216,6 +252,16 @@ export function useAccountEditPageBase() {
             account.value.numericCreditCardLimit = 0;
         }
     });
+
+    watch([defaultIncomeCategoryId, defaultExpenseCategoryId], () => {
+        if (!incomeCategoryId.value) {
+            incomeCategoryId.value = defaultIncomeCategoryId.value;
+        }
+
+        if (!expenseCategoryId.value) {
+            expenseCategoryId.value = defaultExpenseCategoryId.value;
+        }
+    }, { immediate: true });
 
     return {
         // constants
@@ -227,6 +273,9 @@ export function useAccountEditPageBase() {
         submitting,
         account,
         subAccounts,
+        autoGenerateTransaction,
+        incomeCategoryId,
+        expenseCategoryId,
         // computed states
         useLastReconciledTime,
         title,
@@ -235,6 +284,9 @@ export function useAccountEditPageBase() {
         inputIsEmpty,
         allAccountCategories,
         allAccountTypes,
+        allTransactionCategories,
+        hasVisibleIncomeCategories,
+        hasVisibleExpenseCategories,
         allAvailableMonthDays,
         // functions
         getCurrentUnixTimeForNewAccount,
@@ -245,6 +297,7 @@ export function useAccountEditPageBase() {
         updateAccountLastReconciledTime,
         isNewAccount,
         addSubAccount,
-        setAccount
+        setAccount,
+        resetAccountBalanceAdjustment
     };
 }

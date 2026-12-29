@@ -355,7 +355,7 @@ export class Account implements AccountInfoResponse {
             iconType: this.iconType,
             color: this.color,
             currency: (parentAccount && (!this.id || this.id === '0')) || (!parentAccount && this.category === AccountCategory.CreditCard.type) ? this.currency : undefined,
-            balance: parentAccount && (!this.id || this.id === '0') ? this.balance : undefined,
+            balance: parentAccount || this.type === AccountType.SingleAccount.type ? this.balance : undefined,
             balanceTime: parentAccount && (!this.id || this.id === '0') ? this.balanceTime : undefined,
             lastReconciledTime: this.lastReconciledTime,
             comment: this.comment,
@@ -733,6 +733,9 @@ export interface AccountModifyRequest {
     readonly creditCardLimit?: string;
     readonly hidden: boolean;
     readonly subAccounts?: AccountModifyRequest[];
+    readonly autoGenerateTransaction?: boolean;
+    readonly incomeCategoryId?: string;
+    readonly expenseCategoryId?: string;
     readonly clientSessionId?: string;
 }
 

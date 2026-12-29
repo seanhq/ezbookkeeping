@@ -362,6 +362,38 @@ export function getFirstVisibleCategoryId(categories?: TransactionCategory[]): s
     return '';
 }
 
+export function getVisibleCategoryIdByNames(categories: TransactionCategory[] | undefined, names: string[]): string {
+    if (!categories || !categories.length || !names || !names.length) {
+        return '';
+    }
+
+    const normalizedNames = names.map(name => NormalizedText.normalizeForSearch(name));
+
+    for (const primaryCategory of categories) {
+        if (primaryCategory.hidden) {
+            continue;
+        }
+
+        const subCategoryList = primaryCategory.subCategories;
+
+        if (!subCategoryList) {
+            continue;
+        }
+
+        for (const secondaryCategory of subCategoryList) {
+            if (secondaryCategory.hidden) {
+                continue;
+            }
+
+            if (normalizedNames.includes(NormalizedText.normalizeForSearch(secondaryCategory.name))) {
+                return secondaryCategory.id;
+            }
+        }
+    }
+
+    return '';
+}
+
 export function getFirstAvailableSubCategoryId(categories: TransactionCategory[], categoryId: string): string {
     if (!categories || !categories.length) {
         return '';

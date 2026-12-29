@@ -1919,6 +1919,7 @@ export const useTransactionsStore = defineStore('transactions', () => {
         clearTransactionDraft,
         getCurrentMonthTransactionDailyTotalAmounts,
         setTransactionSuitableDestinationAmount,
+        updateStoreInvalidState,
         updateTransactionListInvalidState,
         updateTransactionReconciliationStatementInvalidState,
         resetTransactions,

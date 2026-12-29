@@ -992,7 +992,7 @@ export const useAccountsStore = defineStore('accounts', () => {
         });
     }
 
-    function saveAccount({ account, subAccounts, isEdit, clientSessionId }: { account: Account, subAccounts: Account[], isEdit: boolean, clientSessionId: string }): Promise<Account> {
+    function saveAccount({ account, subAccounts, isEdit, clientSessionId, autoGenerateTransaction, incomeCategoryId, expenseCategoryId }: { account: Account, subAccounts: Account[], isEdit: boolean, clientSessionId: string, autoGenerateTransaction?: boolean, incomeCategoryId?: string, expenseCategoryId?: string }): Promise<Account> {
         return new Promise((resolve, reject) => {
             const oldAccount = isEdit ? allAccountsMap.value[account.id] : null;
             let promise = null;
@@ -1000,7 +1000,14 @@ export const useAccountsStore = defineStore('accounts', () => {
             if (!isEdit) {
                 promise = services.addAccount(account.toCreateRequest(clientSessionId, subAccounts));
             } else {
-                promise = services.modifyAccount(account.toModifyRequest(clientSessionId, subAccounts));
+                const modifyRequest = account.toModifyRequest(clientSessionId, subAccounts);
+
+                promise = services.modifyAccount({
+                    ...modifyRequest,
+                    autoGenerateTransaction: autoGenerateTransaction || undefined,
+                    incomeCategoryId: autoGenerateTransaction ? incomeCategoryId || undefined : undefined,
+                    expenseCategoryId: autoGenerateTransaction ? expenseCategoryId || undefined : undefined
+                });
             }
 
             promise.then(response => {
