@@ -25,6 +25,7 @@ ARG BUILD_PIPELINE
 ARG BUILD_UNIXTIME
 ARG BUILD_DATE
 ARG BUILD_NODE_OPTIONS
+ARG FRONTEND_BUILD_OPTIONS=""
 ENV RELEASE_BUILD=$RELEASE_BUILD
 ENV BUILD_PIPELINE=$BUILD_PIPELINE
 ENV BUILD_UNIXTIME=$BUILD_UNIXTIME
@@ -34,7 +35,7 @@ WORKDIR /go/src/github.com/mayswind/ezbookkeeping
 COPY . .
 RUN docker/frontend-build-pre-setup.sh
 RUN apk add git
-RUN ./build.sh frontend
+RUN ./build.sh frontend ${FRONTEND_BUILD_OPTIONS}
 
 # Package docker image
 FROM alpine:3.24.4
