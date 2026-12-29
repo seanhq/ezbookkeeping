@@ -593,6 +593,10 @@
                                             <span class="ms-1" v-else-if="transaction.type !== TransactionType.ModifyBalance && !transaction.category">
                                                 {{ getTransactionTypeName(transaction.type, 'Transaction') }}
                                             </span>
+                                            <v-chip class="ms-1" size="x-small" color="primary" variant="tonal"
+                                                    v-if="transaction.reimbursement">
+                                                {{ transaction.type === TransactionType.Expense ? tt('Reimbursed') : tt('Reimbursement') }}
+                                            </v-chip>
                                         </div>
                                     </td>
                                     <td class="transaction-table-column-amount" :class="{ 'text-expense': transaction.type === TransactionType.Expense, 'text-income': transaction.type === TransactionType.Income }">
@@ -700,7 +704,8 @@
                             @update:modelValue="changeCustomMonthDateFilter"
                             @error="onShowDateRangeError" />
 
-    <edit-dialog ref="editDialog" :type="TransactionEditPageType.Transaction" />
+    <edit-dialog ref="editDialog" :type="TransactionEditPageType.Transaction" @reimburse="reimburse" />
+    <edit-dialog ref="reimburseDialog" :type="TransactionEditPageType.Transaction" />
     <batch-add-dialog ref="batchAddDialog" />
     <a-i-image-recognition-dialog ref="aiImageRecognitionDialog" />
     <import-dialog ref="importDialog" />
@@ -800,6 +805,7 @@ import {
 } from '@/lib/icon.ts';
 import {
     categoryTypeToTransactionType,
+    getReimbursementIncomeCategoryId,
     transactionTypeToCategoryType
 } from '@/lib/category.ts';
 import { allTransactionPictures } from '@/lib/transaction.ts';
@@ -939,6 +945,7 @@ const accountFilterMenu = useTemplateRef<VMenu>('accountFilterMenu');
 const tagFilterMenu = useTemplateRef<VMenu>('tagFilterMenu');
 
 const editDialog = useTemplateRef<EditDialogType>('editDialog');
+const reimburseDialog = useTemplateRef<EditDialogType>('reimburseDialog');
 const batchAddDialog = useTemplateRef<BatchAddDialogType>('batchAddDialog');
 const aiImageRecognitionDialog = useTemplateRef<AIImageRecognitionDialogType>('aiImageRecognitionDialog');
 const importDialog = useTemplateRef<ImportDialogType>('importDialog');
@@ -1786,6 +1793,32 @@ function show(transaction: Transaction): void {
         if (error) {
             desktopPageStore.addErrorToast(error);
         }
+    });
+}
+
+function reimburse(transaction: Transaction): void {
+    const categoryId = getReimbursementIncomeCategoryId(transactionCategoriesStore.allTransactionCategories);
+
+    editDialog.value?.close();
+
+    nextTick(() => {
+        reimburseDialog.value?.open({
+            type: TransactionType.Income,
+            amount: transaction.sourceAmount,
+            categoryId: categoryId || undefined,
+            reimbursementExpenseId: transaction.id,
+            noTransactionDraft: true
+        }).then(result => {
+            if (result && result.message) {
+                desktopPageStore.addToast(result.message);
+            }
+
+            reload(false, false);
+        }).catch(error => {
+            if (error) {
+                desktopPageStore.addErrorToast(error);
+            }
+        });
     });
 }
 

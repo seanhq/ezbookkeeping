@@ -260,6 +260,9 @@
                                                         <span v-else-if="transaction.type !== TransactionType.ModifyBalance && !transaction.category">
                                                         {{ getTransactionTypeName(transaction.type, 'Transaction') }}
                                                     </span>
+                                                    <span class="transaction-reimbursement-indicator" v-if="transaction.reimbursement">
+                                                        {{ transaction.type === TransactionType.Expense ? tt('Reimbursed') : tt('Reimbursement') }}
+                                                    </span>
                                                 </div>
                                             </div>
                                             <div class="item-after">
@@ -302,6 +305,10 @@
                             </template>
                             <f7-swipeout-actions :left="textDirection === TextDirection.RTL"
                                                  :right="textDirection === TextDirection.LTR">
+                                <f7-swipeout-button color="green" close
+                                                    :text="tt('Reimburse')"
+                                                    v-if="transaction.type === TransactionType.Expense && !transaction.reimbursement"
+                                                    @click="reimburse(transaction)"></f7-swipeout-button>
                                 <f7-swipeout-button color="primary" close
                                                     :text="tt('Duplicate')"
                                                     v-if="transaction.type !== TransactionType.ModifyBalance"
@@ -713,6 +720,7 @@ import {
 } from '@/lib/icon.ts';
 import {
     categoryTypeToTransactionType,
+    getReimbursementIncomeCategoryId,
     transactionTypeToCategoryType
 } from '@/lib/category.ts';
 import { allTransactionPictures } from '@/lib/transaction.ts';
@@ -1487,6 +1495,22 @@ function edit(transaction: Transaction): void {
     props.f7router.navigate(`/transaction/edit?id=${transaction.id}&type=${transaction.type}`);
 }
 
+function reimburse(transaction: Transaction): void {
+    const categoryId = getReimbursementIncomeCategoryId(transactionCategoriesStore.allTransactionCategories);
+    const params = [
+        `type=${TransactionType.Income}`,
+        `amount=${transaction.sourceAmount}`,
+        `reimbursementExpenseId=${transaction.id}`,
+        'noTransactionDraft=true'
+    ];
+
+    if (categoryId) {
+        params.push(`categoryId=${categoryId}`);
+    }
+
+    props.f7router.navigate(`/transaction/add?${params.join('&')}`);
+}
+
 function remove(transaction: Transaction | null, confirm: boolean): void {
     if (!transaction) {
         showAlert('An error occurred');
@@ -1794,5 +1818,12 @@ html[dir="rtl"] .list.transaction-info-list li.transaction-info .transaction-foo
     width: 100%;
     height: 100%;
     display: block;
+}
+
+.transaction-reimbursement-indicator {
+    margin-left: 4px;
+    font-size: 12px;
+    color: var(--f7-theme-color);
+    white-space: nowrap;
 }
 </style>

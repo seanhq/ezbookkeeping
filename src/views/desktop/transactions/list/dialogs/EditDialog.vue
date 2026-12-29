@@ -31,17 +31,17 @@
                         <v-list v-if="activeTab === 'basicInfo'">
                             <v-list-item :prepend-icon="mdiSwapHorizontal"
                                          :title="tt('Swap Account')"
-                                         v-if="transaction.type === TransactionType.Transfer"
+                                         v-if="canSwapTransfer"
                                          @click="swapTransactionData(true, false)"></v-list-item>
                             <v-list-item :prepend-icon="mdiSwapHorizontal"
                                          :title="tt('Swap Amount')"
-                                         v-if="transaction.type === TransactionType.Transfer"
+                                         v-if="canSwapTransfer"
                                          @click="swapTransactionData(false, true)"></v-list-item>
                             <v-list-item :prepend-icon="mdiSwapHorizontal"
                                          :title="tt('Swap Account and Amount')"
-                                         v-if="transaction.type === TransactionType.Transfer"
+                                         v-if="canSwapTransfer"
                                          @click="swapTransactionData(true, true)"></v-list-item>
-                            <v-divider v-if="transaction.type === TransactionType.Transfer" />
+                            <v-divider v-if="canSwapTransfer" />
                             <v-list-item :prepend-icon="mdiEyeOutline"
                                          :title="tt('Show Amount')"
                                          v-if="transaction.hideAmount" @click="transaction.hideAmount = false"></v-list-item>
@@ -70,13 +70,13 @@
                 <div class="px-4">
                     <v-tabs class="v-tabs-pill" direction="vertical" :class="{ 'readonly': type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit }"
                             :disabled="loading || submitting || recognizing" v-model="transaction.type">
-                        <v-tab :value="TransactionType.Expense" :disabled="type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Expense" v-if="transaction.type !== TransactionType.ModifyBalance">
+                        <v-tab :value="TransactionType.Expense" :disabled="(type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Expense) || (isTransactionTypeLocked && transaction.type !== TransactionType.Expense)" v-if="transaction.type !== TransactionType.ModifyBalance">
                             <span>{{ tt('Expense') }}</span>
                         </v-tab>
-                        <v-tab :value="TransactionType.Income" :disabled="type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Income" v-if="transaction.type !== TransactionType.ModifyBalance">
+                        <v-tab :value="TransactionType.Income" :disabled="(type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Income) || (isTransactionTypeLocked && transaction.type !== TransactionType.Income)" v-if="transaction.type !== TransactionType.ModifyBalance">
                             <span>{{ tt('Income') }}</span>
                         </v-tab>
-                        <v-tab :value="TransactionType.Transfer" :disabled="type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Transfer" v-if="transaction.type !== TransactionType.ModifyBalance">
+                        <v-tab :value="TransactionType.Transfer" :disabled="(type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Transfer) || (isTransactionTypeLocked && transaction.type !== TransactionType.Transfer)" v-if="transaction.type !== TransactionType.ModifyBalance">
                             <span>{{ tt('Transfer') }}</span>
                         </v-tab>
                         <v-tab :value="TransactionType.ModifyBalance" v-if="type === TransactionEditPageType.Transaction && transaction.type === TransactionType.ModifyBalance">
@@ -215,6 +215,36 @@
                                             </div>
                                         </template>
                                     </v-tooltip>
+                                </v-col>
+                                <v-col cols="12" md="6" v-if="transaction.type === TransactionType.Transfer && transferFeeAmount > 0">
+                                    <v-tooltip :disabled="hasVisibleExpenseCategories" :text="hasVisibleExpenseCategories ? '' : tt('No secondary expense categories are available')">
+                                        <template v-slot:activator="{ props }">
+                                            <div v-bind="props" class="d-block">
+                                                <two-column-select primary-key-field="id" primary-value-field="id" primary-title-field="name"
+                                                                   primary-icon-field="icon" primary-icon-type-field="iconType" primary-icon-type="category" primary-color-field="color"
+                                                                   primary-hidden-field="hidden" primary-sub-items-field="subCategories"
+                                                                   secondary-key-field="id" secondary-value-field="id" secondary-title-field="name"
+                                                                   secondary-icon-field="icon" secondary-icon-type-field="iconType" secondary-icon-type="category" secondary-color-field="color"
+                                                                   secondary-hidden-field="hidden"
+                                                                   :readonly="mode === TransactionEditPageMode.View"
+                                                                   :disabled="loading || submitting || recognizing || !hasVisibleExpenseCategories"
+                                                                   :enable-filter="true" :filter-placeholder="tt('Find category')" :filter-no-items-text="tt('No available category')"
+                                                                   :show-selection-primary-text="true"
+                                                                   :custom-selection-primary-text="getTransactionPrimaryCategoryName(transferFeeCategoryId, allCategories[CategoryType.Expense])"
+                                                                   :custom-selection-secondary-text="getTransactionSecondaryCategoryName(transferFeeCategoryId, allCategories[CategoryType.Expense])"
+                                                                   :label="tt('Transfer Fee Category')" :placeholder="tt('Transfer Fee Category')"
+                                                                   :items="allCategories[CategoryType.Expense] || []"
+                                                                   v-model="transferFeeCategoryId">
+                                                </two-column-select>
+                                            </div>
+                                        </template>
+                                    </v-tooltip>
+                                </v-col>
+                                <v-col cols="12" md="6" v-if="transaction.type === TransactionType.Transfer && transferFeeAmount > 0">
+                                    <v-text-field persistent-placeholder
+                                                  :label="tt('Transfer Fee')"
+                                                  :model-value="transferFeeDisplayAmount"
+                                                  readonly/>
                                 </v-col>
                                 <v-col cols="12" :md="transaction.type === TransactionType.Transfer ? 6 : 12">
                                     <v-tooltip :disabled="!!allVisibleAccounts.length" :text="allVisibleAccounts.length ? '' : tt('No available account')">
@@ -364,6 +394,9 @@
                                         v-model="transaction.comment"
                                     />
                                 </v-col>
+                                <v-col cols="12" md="12" v-if="reimbursementDisplayText">
+                                    <v-alert density="compact" variant="tonal" type="info" :text="reimbursementDisplayText"></v-alert>
+                                </v-col>
                             </v-row>
                         </v-form>
                     </v-window-item>
@@ -456,6 +489,8 @@
                 </v-tooltip>
                 <v-btn-group variant="tonal" density="comfortable"
                              v-if="mode === TransactionEditPageMode.View && transaction.type !== TransactionType.ModifyBalance">
+                    <v-btn :disabled="loading || submitting || recognizing"
+                           v-if="canReimburse" @click="startReimbursement">{{ tt('Reimburse') }}</v-btn>
                     <v-btn :disabled="loading || submitting || recognizing"
                            @click="duplicate(false, false)">{{ tt('Duplicate') }}</v-btn>
                     <v-btn density="compact" :aria-label="tt('More')" :disabled="loading || submitting || recognizing" :icon="true">
@@ -601,6 +636,10 @@ const props = defineProps<{
     show?: boolean;
 }>();
 
+const emit = defineEmits<{
+    (e: 'reimburse', transaction: Transaction): void;
+}>();
+
 const { tt, formatCoordinate } = useI18n();
 
 const {
@@ -629,6 +668,13 @@ const {
     hasVisibleIncomeCategories,
     hasVisibleTransferCategories,
     canAddTransactionPicture,
+    isTransactionTypeLocked,
+    canReimburse,
+    transferFeeAmount,
+    transferFeeDisplayAmount,
+    transferFeeCategoryId,
+    canSwapTransfer,
+    reimbursementDisplayText,
     title,
     saveButtonTitle,
     cancelButtonTitle,
@@ -830,10 +876,10 @@ function open(options: TransactionEditOptions): Promise<TransactionEditResponse 
         }
 
         if (props.type === TransactionEditPageType.Transaction && options && options.id && responses[3] && responses[3] instanceof Transaction) {
-            const transaction: Transaction = responses[3];
-            setTransactionModel(transaction, options, true);
-            initTransaction.value = Transaction.of(transaction);
-            originalTransactionEditable.value = transaction.editable;
+            const fetchedTransaction: Transaction = responses[3];
+            setTransactionModel(fetchedTransaction, options, true);
+            initTransaction.value = Transaction.of(transaction.value);
+            originalTransactionEditable.value = fetchedTransaction.editable;
         } else if (props.type === TransactionEditPageType.Template && options && options.id && responses[3] && responses[3] instanceof TransactionTemplate) {
             const template: TransactionTemplate = responses[3];
             setTransactionModel(template, options, false);
@@ -1066,6 +1112,11 @@ function duplicate(withTime?: boolean, withGeoLocation?: boolean): void {
     }
 
     transaction.value.clearPictures();
+
+    if (transaction.value instanceof Transaction) {
+        transaction.value.clearLinkedTransactions();
+    }
+
     mode.value = TransactionEditPageMode.Add;
 }
 
@@ -1075,6 +1126,24 @@ function edit(): void {
     }
 
     mode.value = TransactionEditPageMode.Edit;
+}
+
+function startReimbursement(): void {
+    if (props.type !== TransactionEditPageType.Transaction || mode.value !== TransactionEditPageMode.View ||
+        !(transaction.value instanceof Transaction) || transaction.value.type !== TransactionType.Expense ||
+        transaction.value.reimbursement) {
+        return;
+    }
+
+    emit('reimburse', transaction.value);
+}
+
+function close(): void {
+    if (showState.value && rejectFunc) {
+        rejectFunc();
+    }
+
+    showState.value = false;
 }
 
 function remove(): void {
@@ -1294,7 +1363,8 @@ watch(activeTab, (newValue) => {
 });
 
 defineExpose({
-    open
+    open,
+    close
 });
 </script>
 

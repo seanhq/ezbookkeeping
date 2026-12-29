@@ -30,6 +30,7 @@ export interface SetTransactionOptions {
     destinationAmount?: number;
     tagIds?: string;
     comment?: string;
+    reimbursementExpenseId?: string;
 }
 
 export function* allTransactionPictures(transactions: Transaction[]): Iterable<[Transaction, TransactionPictureInfoBasicResponse]> {
@@ -205,6 +206,11 @@ export function setTransactionModelByTransaction(transaction: Transaction, trans
             transaction.destinationAmount = 0;
         }
 
+        transaction.transferFee = transaction2.transferFee;
+        transaction.transferFeeCategoryId = transaction2.transferFeeCategoryId;
+        transaction.transferFeeIncludedInSourceAmount = transaction2.transferFeeIncludedInSourceAmount;
+        transaction.reimbursement = transaction2.reimbursement;
+
         transaction.hideAmount = transaction2.hideAmount;
         transaction.tagIds = transaction2.tagIds ? [...transaction2.tagIds] : [];
         transaction.setPictures(TransactionPicture.ofMulti(transaction2.pictures || []));
@@ -215,6 +221,8 @@ export function setTransactionModelByTransaction(transaction: Transaction, trans
             transaction.setGeoLocation(transaction2.geoLocation);
         }
     }
+
+    transaction.reimbursementExpenseId = options.reimbursementExpenseId ?? '';
 }
 
 export function isTransactionEquals(transaction1: TransactionInfoResponse, transaction2: TransactionInfoResponse): boolean {
@@ -228,6 +236,11 @@ export function isTransactionEquals(transaction1: TransactionInfoResponse, trans
         transaction1.destinationAccountId !== transaction2.destinationAccountId ||
         transaction1.sourceAmount !== transaction2.sourceAmount ||
         transaction1.destinationAmount !== transaction2.destinationAmount ||
+        transaction1.transferFee?.feeTransactionId !== transaction2.transferFee?.feeTransactionId ||
+        transaction1.transferFee?.feeAmount !== transaction2.transferFee?.feeAmount ||
+        transaction1.transferFee?.feeCategoryId !== transaction2.transferFee?.feeCategoryId ||
+        transaction1.reimbursement?.incomeTransactionId !== transaction2.reimbursement?.incomeTransactionId ||
+        transaction1.reimbursement?.incomeAmount !== transaction2.reimbursement?.incomeAmount ||
         transaction1.hideAmount !== transaction2.hideAmount ||
         transaction1.comment !== transaction2.comment ||
         transaction1.editable !== transaction2.editable) {

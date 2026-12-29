@@ -30,6 +30,11 @@ export class Transaction implements TransactionInfoResponse {
     public tagIds: string[];
     public comment: string;
     public editable: boolean;
+    public reimbursement?: TransactionReimbursementInfoResponse;
+    public transferFee?: TransactionTransferFeeInfoResponse;
+    public transferFeeCategoryId: string = '';
+    public reimbursementExpenseId: string = '';
+    public transferFeeIncludedInSourceAmount: boolean = false;
 
     private _pictures?: TransactionPicture[];
     private _geoLocation?: TransactionGeoLocation;
@@ -144,6 +149,29 @@ export class Transaction implements TransactionInfoResponse {
         }
     }
 
+    public applyTransferFeeToSourceAmount(): void {
+        if (this.transferFeeIncludedInSourceAmount || this.type !== TransactionType.Transfer || !this.transferFee) {
+            return;
+        }
+
+        this.sourceAmount += this.transferFee.feeAmount;
+        this.transferFeeIncludedInSourceAmount = true;
+    }
+
+    public getDisplaySourceAmount(): number {
+        if (this.transferFeeIncludedInSourceAmount || this.type !== TransactionType.Transfer || !this.transferFee) {
+            return this.sourceAmount;
+        }
+
+        return this.sourceAmount + this.transferFee.feeAmount;
+    }
+
+    public clearLinkedTransactions(): void {
+        this.reimbursement = undefined;
+        this.transferFee = undefined;
+        this.reimbursementExpenseId = '';
+    }
+
     public setCategory(category?: TransactionCategory): void {
         this._category = category;
     }
@@ -245,7 +273,9 @@ export class Transaction implements TransactionInfoResponse {
             pictureIds: this.getPictureIds(),
             comment: this.comment,
             geoLocation: this.getNormalizedGeoLocation(),
-            clientSessionId: clientSessionId
+            clientSessionId: clientSessionId,
+            transferFeeCategoryId: this.type === TransactionType.Transfer && this.transferFeeCategoryId ? this.transferFeeCategoryId : undefined,
+            reimbursementExpenseId: this.reimbursementExpenseId ? this.reimbursementExpenseId : undefined
         };
     }
 
@@ -270,7 +300,8 @@ export class Transaction implements TransactionInfoResponse {
             tagIds: this.tagIds,
             pictureIds: this.getPictureIds(),
             comment: this.comment,
-            geoLocation: this.getNormalizedGeoLocation()
+            geoLocation: this.getNormalizedGeoLocation(),
+            transferFeeCategoryId: this.type === TransactionType.Transfer && this.transferFeeCategoryId ? this.transferFeeCategoryId : undefined
         };
     }
 
@@ -292,6 +323,7 @@ export class Transaction implements TransactionInfoResponse {
             tagIds: this.tagIds,
             pictures: this.pictures,
             comment: this.comment,
+            transferFeeCategoryId: this.transferFeeCategoryId ? this.transferFeeCategoryId : undefined
         };
     }
 
@@ -364,6 +396,21 @@ export class Transaction implements TransactionInfoResponse {
             transaction.setLatitudeAndLongitude(transactionResponse.geoLocation.latitude, transactionResponse.geoLocation.longitude);
         }
 
+        if (transactionResponse.reimbursement) {
+            transaction.reimbursement = transactionResponse.reimbursement;
+        }
+
+        if (transactionResponse.transferFee) {
+            transaction.transferFee = transactionResponse.transferFee;
+            transaction.transferFeeCategoryId = transactionResponse.transferFee.feeCategoryId;
+        }
+
+        if (transactionResponse instanceof Transaction) {
+            transaction.transferFeeCategoryId = transactionResponse.transferFeeCategoryId;
+            transaction.reimbursementExpenseId = transactionResponse.reimbursementExpenseId;
+            transaction.transferFeeIncludedInSourceAmount = transactionResponse.transferFeeIncludedInSourceAmount;
+        }
+
         return transaction;
     }
 
@@ -415,6 +462,8 @@ export class Transaction implements TransactionInfoResponse {
 
             transaction.setPictures(pictures);
         }
+
+        transaction.transferFeeCategoryId = transactionDraft.transferFeeCategoryId ?? '';
 
         return transaction;
     }
@@ -523,6 +572,7 @@ export interface TransactionDraft {
     readonly tagIds?: string[];
     readonly pictures?: TransactionPictureInfoBasicResponse[];
     readonly comment?: string;
+    readonly transferFeeCategoryId?: string;
 }
 
 export interface TransactionGeoLocationRequest {
@@ -545,6 +595,8 @@ export interface TransactionCreateRequest {
     readonly comment: string;
     readonly geoLocation?: TransactionGeoLocationRequest;
     readonly clientSessionId: string;
+    readonly transferFeeCategoryId?: string;
+    readonly reimbursementExpenseId?: string;
 }
 
 export interface TransactionModifyRequest {
@@ -562,6 +614,7 @@ export interface TransactionModifyRequest {
     readonly pictureIds: string[];
     readonly comment: string;
     readonly geoLocation?: TransactionGeoLocationRequest;
+    readonly transferFeeCategoryId?: string;
 }
 
 export interface TransactionBatchUpdateCategoryRequest {
@@ -663,6 +716,27 @@ export interface TransactionReconciliationStatementRequest {
 
 export type TransactionGeoLocationResponse = Coordinate;
 
+export interface TransactionReimbursementInfoResponse {
+    readonly expenseTransactionId: string;
+    readonly expenseAccountId: string;
+    readonly expenseCategoryId: string;
+    readonly expenseAmount: number;
+    readonly expenseTime: number;
+    readonly incomeTransactionId: string;
+    readonly incomeAccountId: string;
+    readonly incomeCategoryId: string;
+    readonly incomeAmount: number;
+    readonly incomeTime: number;
+}
+
+export interface TransactionTransferFeeInfoResponse {
+    readonly transferTransactionId: string;
+    readonly feeTransactionId: string;
+    readonly feeAccountId: string;
+    readonly feeCategoryId: string;
+    readonly feeAmount: number;
+}
+
 export interface TransactionInfoResponse {
     readonly id: string;
     readonly timeSequenceId: string;
@@ -683,6 +757,8 @@ export interface TransactionInfoResponse {
     readonly pictures?: TransactionPictureInfoBasicResponse[];
     readonly comment: string;
     readonly geoLocation?: TransactionGeoLocationResponse;
+    readonly reimbursement?: TransactionReimbursementInfoResponse;
+    readonly transferFee?: TransactionTransferFeeInfoResponse;
     readonly editable: boolean;
 }
 

@@ -149,7 +149,29 @@ export function useTransactionEditPageBase(type: TransactionEditPageType, initMo
         return !isArray(transaction.value.pictures) || transaction.value.pictures.length < TRANSACTION_MAX_PICTURE_COUNT;
     });
 
+    const isReimbursement = computed<boolean>(() => {
+        return type === TransactionEditPageType.Transaction && transaction.value instanceof Transaction && !!transaction.value.reimbursementExpenseId;
+    });
+
+    const hasTransferFeeRelation = computed<boolean>(() => {
+        return type === TransactionEditPageType.Transaction && transaction.value instanceof Transaction &&
+            transaction.value.type === TransactionType.Transfer && !!transaction.value.transferFee;
+    });
+
+    const isTransactionTypeLocked = computed<boolean>(() => {
+        return isReimbursement.value || hasTransferFeeRelation.value;
+    });
+
+    const canReimburse = computed<boolean>(() => {
+        return type === TransactionEditPageType.Transaction && transaction.value instanceof Transaction &&
+            transaction.value.type === TransactionType.Expense && !transaction.value.reimbursement;
+    });
+
     const title = computed<string>(() => {
+        if (isReimbursement.value) {
+            return 'Add Reimbursement';
+        }
+
         if (type === TransactionEditPageType.Transaction) {
             if (mode.value === TransactionEditPageMode.Add) {
                 return 'Add Transaction';
@@ -309,6 +331,77 @@ export function useTransactionEditPageBase(type: TransactionEditPageType, initMo
         return defaultCurrency.value;
     });
 
+    const transferFeeAmount = computed<number>(() => {
+        if (type !== TransactionEditPageType.Transaction || transaction.value.type !== TransactionType.Transfer) {
+            return 0;
+        }
+
+        if (!sourceAccountCurrency.value || sourceAccountCurrency.value !== destinationAccountCurrency.value) {
+            return 0;
+        }
+
+        return transaction.value.sourceAmount > transaction.value.destinationAmount ? transaction.value.sourceAmount - transaction.value.destinationAmount : 0;
+    });
+
+    const transferFeeDisplayAmount = computed<string>(() => {
+        if (!transferFeeAmount.value || !(transaction.value instanceof Transaction)) {
+            return '';
+        }
+
+        if (transaction.value.hideAmount) {
+            return formatAmountToLocalizedNumeralsWithCurrency(DISPLAY_HIDDEN_AMOUNT, sourceAccountCurrency.value);
+        }
+
+        return formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(transferFeeAmount.value), sourceAccountCurrency.value);
+    });
+
+    const transferFeeCategoryId = computed<string>({
+        get: () => {
+            return transaction.value instanceof Transaction ? transaction.value.transferFeeCategoryId : '';
+        },
+        set: (value: string) => {
+            if (transaction.value instanceof Transaction) {
+                transaction.value.transferFeeCategoryId = value;
+            }
+        }
+    });
+
+    const canSwapTransfer = computed<boolean>(() => {
+        return transaction.value.type === TransactionType.Transfer && transferFeeAmount.value === 0 && !hasTransferFeeRelation.value;
+    });
+
+    const reimbursementDisplayText = computed<string>(() => {
+        if (!(transaction.value instanceof Transaction) || !transaction.value.reimbursement) {
+            return '';
+        }
+
+        const reimbursement = transaction.value.reimbursement;
+        const expenseAccount = allAccountsMap.value[reimbursement.expenseAccountId];
+        const incomeAccount = allAccountsMap.value[reimbursement.incomeAccountId];
+        const expenseCurrency = expenseAccount?.currency || defaultCurrency.value;
+        const incomeCurrency = incomeAccount?.currency || defaultCurrency.value;
+        const expenseAmountText = formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(reimbursement.expenseAmount), expenseCurrency);
+        const incomeAmountText = formatAmountToLocalizedNumeralsWithCurrency(parseBigDecimal(reimbursement.incomeAmount), incomeCurrency);
+
+        if (transaction.value.type === TransactionType.Expense) {
+            let text = `${tt('Reimbursed')}: ${incomeAmountText}`;
+
+            if (expenseCurrency === incomeCurrency) {
+                if (reimbursement.incomeAmount > reimbursement.expenseAmount) {
+                    text += ` (${tt('Over-reimbursed')})`;
+                } else if (reimbursement.incomeAmount < reimbursement.expenseAmount) {
+                    text += ` (${tt('Partially reimbursed')})`;
+                }
+            }
+
+            return text;
+        } else if (transaction.value.type === TransactionType.Income) {
+            return `${tt('Reimbursement for')}: ${expenseAmountText}`;
+        }
+
+        return '';
+    });
+
     const transactionDisplayTimezone = computed<string>(() => {
         let utcOffsetMinutes: number = transaction.value.utcOffset;
 
@@ -379,6 +472,18 @@ export function useTransactionEditPageBase(type: TransactionEditPageType, initMo
             if (!transaction.value.destinationAccountId || transaction.value.destinationAccountId === '') {
                 return 'Destination account cannot be blank';
             }
+
+            if (type === TransactionEditPageType.Transaction &&
+                transaction.value instanceof Transaction &&
+                sourceAccountCurrency.value === destinationAccountCurrency.value) {
+                if (transaction.value.sourceAmount < transaction.value.destinationAmount) {
+                    return 'Transfer fee cannot be less than zero';
+                }
+
+                if (transaction.value.sourceAmount > transaction.value.destinationAmount && !transaction.value.transferFeeCategoryId) {
+                    return 'Transfer fee category cannot be blank';
+                }
+            }
         }
 
         if (type === TransactionEditPageType.Template && transaction.value instanceof TransactionTemplate) {
@@ -447,10 +552,16 @@ export function useTransactionEditPageBase(type: TransactionEditPageType, initMo
                 amount: options?.amount,
                 destinationAmount: options?.destinationAmount,
                 tagIds: options?.tagIds,
-                comment: options?.comment
+                comment: options?.comment,
+                reimbursementExpenseId: options?.reimbursementExpenseId
             },
             setContextData
         );
+
+        if (type === TransactionEditPageType.Transaction && transaction.value instanceof Transaction &&
+            newTransaction instanceof Transaction && newTransaction.transferFee) {
+            transaction.value.applyTransferFeeToSourceAmount();
+        }
     }
 
     function updateTransactionModelFromRecognizedResponse(response: RecognizedTransactionResponse): void {
@@ -472,10 +583,14 @@ export function useTransactionEditPageBase(type: TransactionEditPageType, initMo
     function updateTransactionModelByAfterSaveAction(afterSaveAction: AfterSaveAction, initOptions?: SetTransactionOptions): void {
         if (afterSaveAction === AfterSaveAction.StayWithNewTransaction) {
             transaction.value = createNewTransactionModel(transactionDefaultType);
-            setTransactionModel(null, initOptions, true);
+            setTransactionModel(null, initOptions ? { ...initOptions, reimbursementExpenseId: undefined } : undefined, true);
             geoLocationStatus.value = null;
         } else if (afterSaveAction === AfterSaveAction.StayWithCurrentTransaction) {
             transaction.value.clearPictures();
+
+            if (transaction.value instanceof Transaction) {
+                transaction.value.reimbursementExpenseId = '';
+            }
         }
     }
 
@@ -614,6 +729,10 @@ export function useTransactionEditPageBase(type: TransactionEditPageType, initMo
         hasVisibleIncomeCategories,
         hasVisibleTransferCategories,
         canAddTransactionPicture,
+        isReimbursement,
+        hasTransferFeeRelation,
+        isTransactionTypeLocked,
+        canReimburse,
         title,
         saveButtonTitle,
         quickSaveButtonTitle,
@@ -626,6 +745,11 @@ export function useTransactionEditPageBase(type: TransactionEditPageType, initMo
         destinationAccountName,
         sourceAccountCurrency,
         destinationAccountCurrency,
+        transferFeeAmount,
+        transferFeeDisplayAmount,
+        transferFeeCategoryId,
+        canSwapTransfer,
+        reimbursementDisplayText,
         transactionDisplayTimezone,
         transactionTimezoneTimeDifference,
         geoLocationStatusInfo,

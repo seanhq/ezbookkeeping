@@ -12,15 +12,15 @@
         <f7-block :class="{ 'subnav-segmented-bar': true, 'disabled': loading }">
             <f7-segmented strong round :class="{ 'readonly': pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit }">
                 <f7-button round :text="tt('Expense')" :active="transaction.type === TransactionType.Expense"
-                           :disabled="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Expense"
+                           :disabled="(pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Expense) || (isTransactionTypeLocked && transaction.type !== TransactionType.Expense)"
                            v-if="transaction.type !== TransactionType.ModifyBalance"
                            @click="transaction.type = TransactionType.Expense"></f7-button>
                 <f7-button round :text="tt('Income')" :active="transaction.type === TransactionType.Income"
-                           :disabled="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Income"
+                           :disabled="(pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Income) || (isTransactionTypeLocked && transaction.type !== TransactionType.Income)"
                            v-if="transaction.type !== TransactionType.ModifyBalance"
                            @click="transaction.type = TransactionType.Income"></f7-button>
                 <f7-button round :text="tt('Transfer')" :active="transaction.type === TransactionType.Transfer"
-                           :disabled="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Transfer"
+                           :disabled="(pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode !== TransactionEditPageMode.Add && mode !== TransactionEditPageMode.Edit && transaction.type !== TransactionType.Transfer) || (isTransactionTypeLocked && transaction.type !== TransactionType.Transfer)"
                            v-if="transaction.type !== TransactionType.ModifyBalance"
                            @click="transaction.type = TransactionType.Transfer"></f7-button>
                 <f7-button round :text="tt('Modify Balance')" :active="transaction.type === TransactionType.ModifyBalance"
@@ -193,6 +193,45 @@
                                            v-model:show="showCategorySheet"
                                            v-model="transaction.transferCategoryId">
                 </tree-view-selection-sheet>
+            </f7-list-item>
+
+            <f7-list-item
+                class="list-item-with-header-and-title list-item-title-hide-overflow"
+                key="transferFeeCategorySelection"
+                link="#" no-chevron
+                :class="{ 'disabled': !hasVisibleExpenseCategories, 'readonly': mode === TransactionEditPageMode.View }"
+                :header="tt('Transfer Fee Category')"
+                @click="showTransferFeeCategorySheet = true"
+                v-if="transaction.type === TransactionType.Transfer && transferFeeAmount > 0"
+            >
+                <template #title>
+                    <div class="list-item-custom-title" v-if="hasVisibleExpenseCategories">
+                        <span>{{ getTransactionPrimaryCategoryName(transferFeeCategoryId, allCategories[CategoryType.Expense]) }}</span>
+                        <f7-icon class="category-separate-icon icon-with-direction" f7="chevron_right"></f7-icon>
+                        <span>{{ getTransactionSecondaryCategoryName(transferFeeCategoryId, allCategories[CategoryType.Expense]) }}</span>
+                    </div>
+                    <div class="list-item-custom-title" v-else-if="!hasVisibleExpenseCategories">
+                        <span>{{ tt('None') }}</span>
+                    </div>
+                </template>
+                <tree-view-selection-sheet primary-key-field="id" primary-title-field="name"
+                                           primary-icon-field="icon" primary-icon-type-field="iconType" primary-icon-type="category" primary-color-field="color"
+                                           primary-hidden-field="hidden" primary-sub-items-field="subCategories"
+                                           secondary-key-field="id" secondary-value-field="id" secondary-title-field="name"
+                                           secondary-icon-field="icon" secondary-icon-type-field="iconType" secondary-icon-type="category" secondary-color-field="color"
+                                           secondary-hidden-field="hidden"
+                                           :enable-filter="true" :filter-placeholder="tt('Find category')" :filter-no-items-text="tt('No available category')"
+                                           :items="allCategories[CategoryType.Expense]"
+                                           v-model:show="showTransferFeeCategorySheet"
+                                           v-model="transferFeeCategoryId">
+                </tree-view-selection-sheet>
+            </f7-list-item>
+
+            <f7-list-item class="list-item-with-header-and-title"
+                          key="transferFeeAmount"
+                          :header="tt('Transfer Fee')"
+                          :title="transferFeeDisplayAmount"
+                          v-if="transaction.type === TransactionType.Transfer && transferFeeAmount > 0">
             </f7-list-item>
 
             <f7-list-item
@@ -439,6 +478,7 @@
                 v-textarea-auto-size
                 v-model:value="transaction.comment"
             ></f7-list-input>
+            <f7-list-item v-if="reimbursementDisplayText" :title="reimbursementDisplayText"></f7-list-item>
         </f7-list>
 
         <f7-actions close-by-outside-click close-on-escape :opened="showGeoLocationActionSheet" @actions:closed="showGeoLocationActionSheet = false">
@@ -458,7 +498,7 @@
             <f7-actions-group v-if="mode !== TransactionEditPageMode.View && pageTypeAndMode?.type === TransactionEditPageType.Transaction && isTransactionFromAITextRecognitionEnabled()">
                 <f7-actions-button @click="recognizeFromClipboard">{{ tt('AI Clipboard Text Recognition') }}</f7-actions-button>
             </f7-actions-group>
-            <f7-actions-group v-if="mode !== TransactionEditPageMode.View && transaction.type === TransactionType.Transfer">
+            <f7-actions-group v-if="mode !== TransactionEditPageMode.View && transaction.type === TransactionType.Transfer && canSwapTransfer">
                 <f7-actions-button @click="swapTransactionData(true, false)">{{ tt('Swap Account') }}</f7-actions-button>
                 <f7-actions-button @click="swapTransactionData(false, true)">{{ tt('Swap Amount') }}</f7-actions-button>
                 <f7-actions-button @click="swapTransactionData(true, true)">{{ tt('Swap Account and Amount') }}</f7-actions-button>
@@ -473,6 +513,7 @@
                 <f7-actions-button @click="showTransactionPictures = true">{{ tt('Add Picture') }}</f7-actions-button>
             </f7-actions-group>
             <f7-actions-group v-if="pageTypeAndMode?.type === TransactionEditPageType.Transaction && mode === TransactionEditPageMode.View && transaction.type !== TransactionType.ModifyBalance">
+                <f7-actions-button v-if="canReimburse" @click="reimburse()">{{ tt('Reimburse') }}</f7-actions-button>
                 <f7-actions-button @click="duplicate(false, false)">{{ tt('Duplicate') }}</f7-actions-button>
                 <f7-actions-button @click="duplicate(true, false)">{{ tt('Duplicate (With Time)') }}</f7-actions-button>
                 <f7-actions-button @click="duplicate(false, true)" v-if="transaction.geoLocation">{{ tt('Duplicate (With Geographic Location)') }}</f7-actions-button>
@@ -567,7 +608,11 @@ import {
     parseDateTimeFromUnixTimeWithTimezoneOffset
 } from '@/lib/datetime.ts';
 import { generateRandomUUID } from '@/lib/misc.ts';
-import { getTransactionPrimaryCategoryName, getTransactionSecondaryCategoryName } from '@/lib/category.ts';
+import {
+    getReimbursementIncomeCategoryId,
+    getTransactionPrimaryCategoryName,
+    getTransactionSecondaryCategoryName
+} from '@/lib/category.ts';
 import { type SetTransactionOptions } from '@/lib/transaction.ts';
 import {
     isTransactionFromAITextRecognitionEnabled,
@@ -630,6 +675,13 @@ const {
     hasVisibleIncomeCategories,
     hasVisibleTransferCategories,
     canAddTransactionPicture,
+    isTransactionTypeLocked,
+    canReimburse,
+    transferFeeAmount,
+    transferFeeDisplayAmount,
+    transferFeeCategoryId,
+    canSwapTransfer,
+    reimbursementDisplayText,
     title,
     quickSaveButtonTitle,
     sourceAmountTitle,
@@ -680,6 +732,7 @@ const showMoreActionSheet = ref<boolean>(false);
 const showSourceAmountSheet = ref<boolean>(false);
 const showDestinationAmountSheet = ref<boolean>(false);
 const showCategorySheet = ref<boolean>(false);
+const showTransferFeeCategorySheet = ref<boolean>(false);
 const showSourceAccountSheet = ref<boolean>(false);
 const showDestinationAccountSheet = ref<boolean>(false);
 const showTransactionDateTimeSheet = ref<boolean>(false);
@@ -931,7 +984,8 @@ function getQueryTransactionOptions(): SetTransactionOptions {
         amount: query['amount'] ? parseInt(query['amount']) : undefined,
         destinationAmount: query['destinationAmount'] ? parseInt(query['destinationAmount']) : undefined,
         tagIds: query['tagIds'],
-        comment: query['comment']
+        comment: query['comment'],
+        reimbursementExpenseId: query['reimbursementExpenseId']
     };
 }
 
@@ -1039,6 +1093,10 @@ function init(): void {
             initOptions,
             pageTypeAndMode.type === TransactionEditPageType.Transaction && (mode.value === TransactionEditPageMode.Edit || mode.value === TransactionEditPageMode.View)
         );
+
+        if (duplicateFromId.value && transaction.value instanceof Transaction) {
+            transaction.value.clearLinkedTransactions();
+        }
 
         if (pageTypeAndMode.type === TransactionEditPageType.Transaction && query['id'] && responses[4] instanceof Transaction) {
             if (fromTransaction && query['withTime'] && query['withTime'] === 'true') {
@@ -1428,6 +1486,26 @@ function viewOrRemovePicture(pictureInfo: TransactionPictureInfoBasicResponse): 
 
 function duplicate(withTime?: boolean, withGeoLocation?: boolean): void {
     props.f7router.navigate(`/transaction/add?id=${transaction.value.id}&type=${transaction.value.type}&withTime=${withTime ?? false}&withGeoLocation=${withGeoLocation ?? false}`);
+}
+
+function reimburse(): void {
+    if (!(transaction.value instanceof Transaction) || transaction.value.type !== TransactionType.Expense || transaction.value.reimbursement) {
+        return;
+    }
+
+    const categoryId = getReimbursementIncomeCategoryId(transactionCategoriesStore.allTransactionCategories);
+    const params = [
+        `type=${TransactionType.Income}`,
+        `amount=${transaction.value.sourceAmount}`,
+        `reimbursementExpenseId=${transaction.value.id}`,
+        'noTransactionDraft=true'
+    ];
+
+    if (categoryId) {
+        params.push(`categoryId=${categoryId}`);
+    }
+
+    props.f7router.navigate(`/transaction/add?${params.join('&')}`);
 }
 
 function onUploadPicture(event: Event): void {

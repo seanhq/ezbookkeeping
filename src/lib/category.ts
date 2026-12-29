@@ -92,6 +92,34 @@ export function getSecondaryTransactionMapByName(allCategories?: TransactionCate
     return ret;
 }
 
+export function getReimbursementIncomeCategoryId(allTransactionCategories?: Record<number, TransactionCategory[]>): string {
+    if (!allTransactionCategories) {
+        return '';
+    }
+
+    const incomeCategories = allTransactionCategories[CategoryType.Income] || [];
+
+    for (const category of incomeCategories) {
+        if (category.hidden) {
+            continue;
+        }
+
+        for (const subCategory of category.subCategories || []) {
+            if (subCategory.hidden) {
+                continue;
+            }
+
+            const name = subCategory.name.trim().toLowerCase();
+
+            if (name.includes('reimbursement') || name.includes('报销')) {
+                return subCategory.id;
+            }
+        }
+    }
+
+    return '';
+}
+
 export function getTransactionPrimaryCategoryName(categoryId: string | null | undefined, allCategories?: TransactionCategory[]): string {
     if (!allCategories) {
         return '';
