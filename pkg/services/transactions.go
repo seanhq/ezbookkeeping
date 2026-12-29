@@ -561,8 +561,39 @@ func (s *TransactionService) GetTransactionCount(c core.Context, uid int64, maxT
 	return sess.Count(&models.Transaction{})
 }
 
+type transactionCreateOptions struct {
+	reimbursementExpenseId int64
+	transferFeeCategoryId  int64
+}
+
 // CreateTransaction saves a new transaction to database
 func (s *TransactionService) CreateTransaction(c core.Context, transaction *models.Transaction, tagIds []int64, pictureIds []int64) error {
+	return s.createTransaction(c, transaction, tagIds, pictureIds, nil)
+}
+
+// CreateReimbursementTransaction saves a new reimbursement income transaction and links it to the specified expense
+func (s *TransactionService) CreateReimbursementTransaction(c core.Context, transaction *models.Transaction, tagIds []int64, pictureIds []int64, reimbursementExpenseId int64) error {
+	if reimbursementExpenseId <= 0 {
+		return errs.ErrTransactionIdInvalid
+	}
+
+	if transaction.Type != models.TRANSACTION_DB_TYPE_INCOME {
+		return errs.ErrTransactionTypeInvalid
+	}
+
+	return s.createTransaction(c, transaction, tagIds, pictureIds, &transactionCreateOptions{
+		reimbursementExpenseId: reimbursementExpenseId,
+	})
+}
+
+// CreateTransferTransaction saves a new transfer transaction to database, optionally recording the fee difference as an expense
+func (s *TransactionService) CreateTransferTransaction(c core.Context, transaction *models.Transaction, tagIds []int64, pictureIds []int64, transferFeeCategoryId int64) error {
+	return s.createTransaction(c, transaction, tagIds, pictureIds, &transactionCreateOptions{
+		transferFeeCategoryId: transferFeeCategoryId,
+	})
+}
+
+func (s *TransactionService) createTransaction(c core.Context, transaction *models.Transaction, tagIds []int64, pictureIds []int64, options *transactionCreateOptions) error {
 	if transaction.Uid <= 0 {
 		return errs.ErrUserIdInvalid
 	}
@@ -629,7 +660,29 @@ func (s *TransactionService) CreateTransaction(c core.Context, transaction *mode
 	userDataDb := s.UserDataDB(transaction.Uid)
 
 	return userDataDb.DoTransaction(c, func(sess datastore.DatabaseSession) error {
-		return s.doCreateTransaction(c, userDataDb, sess, transaction, transactionTagIndexes, tagIds, pictureIds, pictureUpdateModel)
+		if options != nil && options.reimbursementExpenseId > 0 {
+			err = s.validateReimbursementExpense(sess, transaction.Uid, options.reimbursementExpenseId)
+
+			if err != nil {
+				return err
+			}
+		}
+
+		err = s.doCreateTransaction(c, userDataDb, sess, transaction, transactionTagIndexes, tagIds, pictureIds, pictureUpdateModel, options)
+
+		if err != nil {
+			return err
+		}
+
+		if options != nil && options.reimbursementExpenseId > 0 {
+			err = s.createExtTransactionRelation(sess, transaction.Uid, models.EXT_TRANSACTION_RELATION_TYPE_REIMBURSEMENT, options.reimbursementExpenseId, transaction.TransactionId, now)
+
+			if err != nil {
+				return err
+			}
+		}
+
+		return nil
 	})
 }
 
@@ -741,7 +794,7 @@ func (s *TransactionService) BatchCreateTransactions(c core.Context, uid int64, 
 			transaction := transactions[i]
 			transactionTagIndexes := allTransactionTagIndexes[transaction.TransactionId]
 			transactionTagIds := allTransactionTagIds[transaction.TransactionId]
-			err := s.doCreateTransaction(c, userDataDb, sess, transaction, transactionTagIndexes, transactionTagIds, nil, nil)
+			err := s.doCreateTransaction(c, userDataDb, sess, transaction, transactionTagIndexes, transactionTagIds, nil, nil, nil)
 
 			currentProcess = float64(i) / float64(len(transactions)) * 100
 
@@ -839,7 +892,7 @@ func (s *TransactionService) CreateScheduledTransactions(c core.Context, current
 }
 
 // ModifyTransaction saves an existed transaction to database
-func (s *TransactionService) ModifyTransaction(c core.Context, transaction *models.Transaction, changeToTransfer bool, currentTagIdsCount int, addTagIds []int64, removeTagIds []int64, addPictureIds []int64, removePictureIds []int64) error {
+func (s *TransactionService) ModifyTransaction(c core.Context, transaction *models.Transaction, changeToTransfer bool, currentTagIdsCount int, addTagIds []int64, removeTagIds []int64, addPictureIds []int64, removePictureIds []int64, transferFeeCategoryId int64, manageTransferFee bool) error {
 	if transaction.Uid <= 0 {
 		return errs.ErrUserIdInvalid
 	}
@@ -894,7 +947,9 @@ func (s *TransactionService) ModifyTransaction(c core.Context, transaction *mode
 		}
 	}
 
-	err := s.UserDataDB(transaction.Uid).DoTransaction(c, func(sess datastore.DatabaseSession) error {
+	userDataDb := s.UserDataDB(transaction.Uid)
+
+	err := userDataDb.DoTransaction(c, func(sess datastore.DatabaseSession) error {
 		// Get and verify current transaction
 		oldTransaction := &models.Transaction{}
 		has, err := sess.ID(transaction.TransactionId).Where("uid=? AND deleted=?", transaction.Uid, false).Get(oldTransaction)
@@ -916,6 +971,53 @@ func (s *TransactionService) ModifyTransaction(c core.Context, transaction *mode
 
 		if transaction.Type == models.TRANSACTION_DB_TYPE_MODIFY_BALANCE && oldTransaction.Type != models.TRANSACTION_DB_TYPE_MODIFY_BALANCE {
 			return errs.ErrTransactionTypeInvalid
+		}
+
+		var oldTransferFeeRelation *models.ExtTransactionRelation
+		var oldTransferFeeTransaction *models.Transaction
+		newTransferFeeAmount := int64(0)
+		newTransferFeeCategoryId := int64(0)
+
+		if oldTransaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_OUT {
+			var hasTransferFeeRelation bool
+			oldTransferFeeRelation, hasTransferFeeRelation, err = s.getExtTransactionRelationByTransactionId(sess, oldTransaction.Uid, models.EXT_TRANSACTION_RELATION_TYPE_TRANSFER_FEE, oldTransaction.TransactionId)
+
+			if err != nil {
+				return err
+			}
+
+			if hasTransferFeeRelation {
+				feeTransaction := &models.Transaction{}
+				hasTransferFeeTransaction, err := sess.ID(oldTransferFeeRelation.RelatedTransactionId).Where("uid=? AND deleted=?", oldTransaction.Uid, false).Get(feeTransaction)
+
+				if err != nil {
+					return err
+				}
+
+				if hasTransferFeeTransaction && feeTransaction.Type == models.TRANSACTION_DB_TYPE_EXPENSE {
+					oldTransferFeeTransaction = feeTransaction
+				} else {
+					err = s.deleteExtTransactionRelationsByTypeAndTransactionId(sess, oldTransaction.Uid, models.EXT_TRANSACTION_RELATION_TYPE_TRANSFER_FEE, oldTransaction.TransactionId)
+
+					if err != nil {
+						return err
+					}
+
+					oldTransferFeeRelation = nil
+				}
+			}
+		}
+
+		if oldTransferFeeRelation != nil && transaction.Type != models.TRANSACTION_DB_TYPE_TRANSFER_OUT {
+			return errs.ErrCannotChangeTransactionTypeWhenTransferFeeExists
+		}
+
+		if transaction.Type != oldTransaction.Type {
+			err = s.deleteExtTransactionRelationsByTransactionIds(sess, transaction.Uid, []int64{transaction.TransactionId})
+
+			if err != nil {
+				return err
+			}
 		}
 
 		if transaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_OUT && oldTransaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_OUT {
@@ -952,12 +1054,29 @@ func (s *TransactionService) ModifyTransaction(c core.Context, transaction *mode
 			return errs.ErrCannotModifyTransactionInParentAccount
 		}
 
-		if transaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_OUT && sourceAccount.Currency == destinationAccount.Currency && transaction.Amount != transaction.RelatedAccountAmount {
-			return errs.ErrTransactionSourceAndDestinationAmountNotEqual
-		}
-
 		if transaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_OUT && (transaction.Amount < 0 || transaction.RelatedAccountAmount < 0) {
 			return errs.ErrTransferTransactionAmountCannotBeLessThanZero
+		}
+
+		if manageTransferFee && transaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_OUT &&
+			sourceAccount.Currency == destinationAccount.Currency &&
+			transaction.Amount != transaction.RelatedAccountAmount {
+			if transaction.Amount < transaction.RelatedAccountAmount {
+				return errs.ErrTransferFeeCannotBeNegative
+			}
+
+			newTransferFeeAmount = transaction.Amount - transaction.RelatedAccountAmount
+
+			if transferFeeCategoryId <= 0 {
+				return errs.ErrTransferFeeCategoryNotSet
+			}
+
+			if err = s.isTransferFeeCategoryValid(sess, transaction.Uid, transferFeeCategoryId); err != nil {
+				return err
+			}
+
+			newTransferFeeCategoryId = transferFeeCategoryId
+			transaction.Amount = transaction.RelatedAccountAmount
 		}
 
 		oldSourceAccount, oldDestinationAccount, err := s.getOldAccountModels(sess, transaction, oldTransaction, sourceAccount, destinationAccount)
@@ -1444,6 +1563,45 @@ func (s *TransactionService) ModifyTransaction(c core.Context, transaction *mode
 			}
 		} else if transaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_IN {
 			return errs.ErrTransactionTypeInvalid
+		}
+
+		if manageTransferFee && transaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_OUT {
+			if oldTransferFeeTransaction != nil {
+				if newTransferFeeAmount > 0 {
+					feeTime, feeTimeErr := s.getAvailableTransferFeeTransactionTime(sess, transaction.Uid, transaction.TransactionTime, oldTransferFeeTransaction.TransactionId)
+
+					if feeTimeErr != nil {
+						return feeTimeErr
+					}
+
+					err = s.updateTransferFeeTransactionWithinSession(sess, transaction.Uid, oldTransferFeeTransaction, sourceAccount, newTransferFeeAmount, newTransferFeeCategoryId, feeTime, transaction.TimezoneUtcOffset, transaction.HideAmount, now)
+
+					if err != nil {
+						return err
+					}
+				} else {
+					err = s.deleteTransferFeeTransactionWithinSession(sess, transaction.Uid, oldTransferFeeTransaction, now)
+
+					if err != nil {
+						return err
+					}
+				}
+			} else if newTransferFeeAmount > 0 {
+				err = s.createTransferFeeTransaction(c, userDataDb, sess, transaction, newTransferFeeAmount, newTransferFeeCategoryId, now)
+
+				if err != nil {
+					return err
+				}
+			}
+		}
+
+		if !manageTransferFee && transaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_OUT &&
+			oldTransferFeeTransaction != nil && oldTransferFeeTransaction.AccountId != sourceAccount.AccountId {
+			err = s.updateTransferFeeTransactionWithinSession(sess, transaction.Uid, oldTransferFeeTransaction, sourceAccount, oldTransferFeeTransaction.Amount, oldTransferFeeTransaction.CategoryId, oldTransferFeeTransaction.TransactionTime, oldTransferFeeTransaction.TimezoneUtcOffset, oldTransferFeeTransaction.HideAmount, now)
+
+			if err != nil {
+				return err
+			}
 		}
 
 		return nil
@@ -1962,6 +2120,18 @@ func (s *TransactionService) DeleteTransaction(c core.Context, uid int64, transa
 			}
 		}
 
+		deletedTransactionIds := []int64{oldTransaction.TransactionId}
+
+		if oldTransaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_OUT || oldTransaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_IN {
+			deletedTransactionIds = append(deletedTransactionIds, oldTransaction.RelatedId)
+		}
+
+		err = s.deleteExtTransactionRelationsByTransactionIds(sess, uid, deletedTransactionIds)
+
+		if err != nil {
+			return err
+		}
+
 		// Update transaction tag index
 		_, err = sess.Cols("deleted", "deleted_unix_time").Where("uid=? AND deleted=? AND transaction_id=?", uid, false, oldTransaction.TransactionId).Update(tagIndexUpdateModel)
 
@@ -2091,6 +2261,12 @@ func (s *TransactionService) DeleteAllTransactions(c core.Context, uid int64, de
 
 		// Update all transaction pictures to deleted
 		_, err = sess.Cols("deleted", "deleted_unix_time").Where("uid=? AND deleted=?", uid, false).Update(pictureUpdateModel)
+
+		if err != nil {
+			return err
+		}
+
+		err = s.deleteAllExtTransactionRelations(sess, uid)
 
 		if err != nil {
 			return err
@@ -2615,7 +2791,7 @@ func (s *TransactionService) GetTransactionIds(transactions []*models.Transactio
 	return transactionIds
 }
 
-func (s *TransactionService) doCreateTransaction(c core.Context, database datastore.Database, sess datastore.DatabaseSession, transaction *models.Transaction, transactionTagIndexes []*models.TransactionTagIndex, tagIds []int64, pictureIds []int64, pictureUpdateModel *models.TransactionPictureInfo) error {
+func (s *TransactionService) doCreateTransaction(c core.Context, database datastore.Database, sess datastore.DatabaseSession, transaction *models.Transaction, transactionTagIndexes []*models.TransactionTagIndex, tagIds []int64, pictureIds []int64, pictureUpdateModel *models.TransactionPictureInfo, options *transactionCreateOptions) error {
 	// Get and verify source and destination account
 	sourceAccount, destinationAccount, err := s.getAccountModels(sess, transaction)
 
@@ -2631,14 +2807,31 @@ func (s *TransactionService) doCreateTransaction(c core.Context, database datast
 		return errs.ErrCannotAddTransactionToParentAccount
 	}
 
-	if (transaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_OUT || transaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_IN) &&
-		sourceAccount.Currency == destinationAccount.Currency && transaction.Amount != transaction.RelatedAccountAmount {
-		return errs.ErrTransactionSourceAndDestinationAmountNotEqual
+	isTransfer := transaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_OUT || transaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_IN
+	transferFeeAmount := int64(0)
+	transferFeeCategoryId := int64(0)
+
+	if isTransfer && (transaction.Amount < 0 || transaction.RelatedAccountAmount < 0) {
+		return errs.ErrTransferTransactionAmountCannotBeLessThanZero
 	}
 
-	if (transaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_OUT || transaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_IN) &&
-		(transaction.Amount < 0 || transaction.RelatedAccountAmount < 0) {
-		return errs.ErrTransferTransactionAmountCannotBeLessThanZero
+	if isTransfer && sourceAccount.Currency == destinationAccount.Currency && transaction.Amount != transaction.RelatedAccountAmount {
+		if transaction.Type != models.TRANSACTION_DB_TYPE_TRANSFER_OUT || transaction.Amount < transaction.RelatedAccountAmount {
+			return errs.ErrTransactionSourceAndDestinationAmountNotEqual
+		}
+
+		transferFeeAmount = transaction.Amount - transaction.RelatedAccountAmount
+
+		if options == nil || options.transferFeeCategoryId <= 0 {
+			return errs.ErrTransferFeeCategoryNotSet
+		}
+
+		if err = s.isTransferFeeCategoryValid(sess, transaction.Uid, options.transferFeeCategoryId); err != nil {
+			return err
+		}
+
+		transferFeeCategoryId = options.transferFeeCategoryId
+		transaction.Amount = transaction.RelatedAccountAmount
 	}
 
 	// Get and verify category
@@ -2870,6 +3063,53 @@ func (s *TransactionService) doCreateTransaction(c core.Context, database datast
 		}
 	} else if transaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_IN {
 		return errs.ErrTransactionTypeInvalid
+	}
+
+	if transferFeeAmount > 0 {
+		now := transaction.CreatedUnixTime
+
+		if now <= 0 {
+			now = time.Now().Unix()
+		}
+
+		feeTransactionId := s.GenerateUuid(uuid.UUID_TYPE_TRANSACTION)
+
+		if feeTransactionId < 1 {
+			return errs.ErrSystemIsBusy
+		}
+
+		feeTransactionTime := transaction.TransactionTime + 2
+
+		if utils.GetUnixTimeFromTransactionTime(feeTransactionTime) != utils.GetUnixTimeFromTransactionTime(transaction.TransactionTime) {
+			return errs.ErrTooMuchTransactionInOneSecond
+		}
+
+		feeTransaction := &models.Transaction{
+			TransactionId:     feeTransactionId,
+			Uid:               transaction.Uid,
+			Type:              models.TRANSACTION_DB_TYPE_EXPENSE,
+			CategoryId:        transferFeeCategoryId,
+			AccountId:         transaction.AccountId,
+			TransactionTime:   feeTransactionTime,
+			TimezoneUtcOffset: transaction.TimezoneUtcOffset,
+			Amount:            transferFeeAmount,
+			HideAmount:        transaction.HideAmount,
+			CreatedIp:         transaction.CreatedIp,
+			CreatedUnixTime:   now,
+			UpdatedUnixTime:   now,
+		}
+
+		err = s.doCreateTransaction(c, database, sess, feeTransaction, nil, nil, nil, nil, nil)
+
+		if err != nil {
+			return err
+		}
+
+		err = s.createExtTransactionRelation(sess, transaction.Uid, models.EXT_TRANSACTION_RELATION_TYPE_TRANSFER_FEE, transaction.TransactionId, feeTransaction.TransactionId, now)
+
+		if err != nil {
+			return err
+		}
 	}
 
 	return err
@@ -3440,6 +3680,237 @@ func (s *TransactionService) getRelatedUpdateColumns(updateCols []string) []stri
 	return relatedUpdateCols
 }
 
+func (s *TransactionService) getAvailableTransferFeeTransactionTime(sess datastore.DatabaseSession, uid int64, transactionTime int64, excludeTransactionId int64) (int64, error) {
+	minTransactionTime := utils.GetMinTransactionTimeFromUnixTime(utils.GetUnixTimeFromTransactionTime(transactionTime))
+	maxTransactionTime := utils.GetMaxTransactionTimeFromUnixTime(utils.GetUnixTimeFromTransactionTime(transactionTime))
+	feeTransactionTime := transactionTime + 2
+
+	if feeTransactionTime > maxTransactionTime {
+		return 0, errs.ErrTooMuchTransactionInOneSecond
+	}
+
+	exists, err := sess.Where("uid=? AND transaction_time=? AND transaction_id<>?", uid, feeTransactionTime, excludeTransactionId).Exist(&models.Transaction{})
+
+	if err != nil {
+		return 0, err
+	} else if !exists {
+		return feeTransactionTime, nil
+	}
+
+	latestTransaction := &models.Transaction{}
+	has, err := sess.Where("uid=? AND transaction_time>=? AND transaction_time<=? AND transaction_id<>?", uid, minTransactionTime, maxTransactionTime, excludeTransactionId).OrderBy("transaction_time desc").Limit(1).Get(latestTransaction)
+
+	if err != nil {
+		return 0, err
+	} else if !has || latestTransaction.TransactionTime >= maxTransactionTime {
+		return 0, errs.ErrTooMuchTransactionInOneSecond
+	}
+
+	return latestTransaction.TransactionTime + 1, nil
+}
+
+func (s *TransactionService) createTransferFeeTransaction(c core.Context, database datastore.Database, sess datastore.DatabaseSession, transferTransaction *models.Transaction, feeAmount int64, feeCategoryId int64, now int64) error {
+	feeTransactionTime, err := s.getAvailableTransferFeeTransactionTime(sess, transferTransaction.Uid, transferTransaction.TransactionTime, 0)
+
+	if err != nil {
+		return err
+	}
+
+	feeTransactionId := s.GenerateUuid(uuid.UUID_TYPE_TRANSACTION)
+
+	if feeTransactionId < 1 {
+		return errs.ErrSystemIsBusy
+	}
+
+	feeTransaction := &models.Transaction{
+		TransactionId:     feeTransactionId,
+		Uid:               transferTransaction.Uid,
+		Type:              models.TRANSACTION_DB_TYPE_EXPENSE,
+		CategoryId:        feeCategoryId,
+		AccountId:         transferTransaction.AccountId,
+		TransactionTime:   feeTransactionTime,
+		TimezoneUtcOffset: transferTransaction.TimezoneUtcOffset,
+		Amount:            feeAmount,
+		HideAmount:        transferTransaction.HideAmount,
+		CreatedIp:         transferTransaction.CreatedIp,
+		CreatedUnixTime:   now,
+		UpdatedUnixTime:   now,
+	}
+
+	err = s.doCreateTransaction(c, database, sess, feeTransaction, nil, nil, nil, nil, nil)
+
+	if err != nil {
+		return err
+	}
+
+	return s.createExtTransactionRelation(sess, transferTransaction.Uid, models.EXT_TRANSACTION_RELATION_TYPE_TRANSFER_FEE, transferTransaction.TransactionId, feeTransaction.TransactionId, now)
+}
+
+func (s *TransactionService) updateTransferFeeTransactionWithinSession(sess datastore.DatabaseSession, uid int64, feeTransaction *models.Transaction, newSourceAccount *models.Account, newFeeAmount int64, newFeeCategoryId int64, newFeeTransactionTime int64, newTimezoneUtcOffset int16, newHideAmount bool, now int64) error {
+	oldFeeAccount, _, err := s.getAccountModels(sess, feeTransaction)
+
+	if err != nil {
+		return err
+	}
+
+	updateCols := make([]string, 0, 8)
+	updateModel := &models.Transaction{
+		UpdatedUnixTime: now,
+	}
+	updateCols = append(updateCols, "updated_unix_time")
+
+	if newFeeAmount != feeTransaction.Amount {
+		updateModel.Amount = newFeeAmount
+		updateCols = append(updateCols, "amount")
+	}
+
+	if newFeeCategoryId != feeTransaction.CategoryId {
+		updateModel.CategoryId = newFeeCategoryId
+		updateCols = append(updateCols, "category_id")
+	}
+
+	if newSourceAccount.AccountId != feeTransaction.AccountId {
+		updateModel.AccountId = newSourceAccount.AccountId
+		updateCols = append(updateCols, "account_id")
+	}
+
+	if newFeeTransactionTime != feeTransaction.TransactionTime {
+		updateModel.TransactionTime = newFeeTransactionTime
+		updateCols = append(updateCols, "transaction_time")
+	}
+
+	if newTimezoneUtcOffset != feeTransaction.TimezoneUtcOffset {
+		updateModel.TimezoneUtcOffset = newTimezoneUtcOffset
+		updateCols = append(updateCols, "timezone_utc_offset")
+	}
+
+	if newHideAmount != feeTransaction.HideAmount {
+		updateModel.HideAmount = newHideAmount
+		updateCols = append(updateCols, "hide_amount")
+	}
+
+	updatedRows, err := sess.ID(feeTransaction.TransactionId).Cols(updateCols...).Where("uid=? AND deleted=?", uid, false).Update(updateModel)
+
+	if err != nil {
+		return err
+	} else if updatedRows < 1 {
+		return errs.ErrTransactionNotFound
+	}
+
+	if newFeeTransactionTime != feeTransaction.TransactionTime {
+		tagIndexUpdateModel := &models.TransactionTagIndex{
+			TransactionTime: newFeeTransactionTime,
+		}
+
+		_, err = sess.Cols("transaction_time").Where("uid=? AND deleted=? AND transaction_id=?", uid, false, feeTransaction.TransactionId).Update(tagIndexUpdateModel)
+
+		if err != nil {
+			return err
+		}
+	}
+
+	if oldFeeAccount.AccountId == newSourceAccount.AccountId {
+		delta := feeTransaction.Amount - newFeeAmount
+
+		if delta != 0 {
+			newSourceAccount.UpdatedUnixTime = now
+			updatedRows, err := s.updateAccountBalance(sess, newSourceAccount, delta)
+
+			if err != nil {
+				return err
+			} else if updatedRows < 1 {
+				return errs.ErrDatabaseOperationFailed
+			}
+		}
+	} else {
+		if feeTransaction.Amount != 0 {
+			oldFeeAccount.UpdatedUnixTime = now
+			updatedRows, err := s.updateAccountBalance(sess, oldFeeAccount, feeTransaction.Amount)
+
+			if err != nil {
+				return err
+			} else if updatedRows < 1 {
+				return errs.ErrDatabaseOperationFailed
+			}
+		}
+
+		if newFeeAmount != 0 {
+			newSourceAccount.UpdatedUnixTime = now
+			updatedRows, err := s.updateAccountBalance(sess, newSourceAccount, -newFeeAmount)
+
+			if err != nil {
+				return err
+			} else if updatedRows < 1 {
+				return errs.ErrDatabaseOperationFailed
+			}
+		}
+	}
+
+	return nil
+}
+
+func (s *TransactionService) deleteTransferFeeTransactionWithinSession(sess datastore.DatabaseSession, uid int64, feeTransaction *models.Transaction, now int64) error {
+	sourceAccount, _, err := s.getAccountModels(sess, feeTransaction)
+
+	if err != nil {
+		return err
+	}
+
+	updateModel := &models.Transaction{
+		Deleted:         true,
+		DeletedUnixTime: now,
+	}
+
+	deletedRows, err := sess.ID(feeTransaction.TransactionId).Cols("deleted", "deleted_unix_time").Where("uid=? AND deleted=?", uid, false).Update(updateModel)
+
+	if err != nil {
+		return err
+	} else if deletedRows < 1 {
+		return errs.ErrTransactionNotFound
+	}
+
+	tagIndexUpdateModel := &models.TransactionTagIndex{
+		Deleted:         true,
+		DeletedUnixTime: now,
+	}
+
+	_, err = sess.Cols("deleted", "deleted_unix_time").Where("uid=? AND deleted=? AND transaction_id=?", uid, false, feeTransaction.TransactionId).Update(tagIndexUpdateModel)
+
+	if err != nil {
+		return err
+	}
+
+	pictureUpdateModel := &models.TransactionPictureInfo{
+		Deleted:         true,
+		DeletedUnixTime: now,
+	}
+
+	_, err = sess.Cols("deleted", "deleted_unix_time").Where("uid=? AND deleted=? AND transaction_id=?", uid, false, feeTransaction.TransactionId).Update(pictureUpdateModel)
+
+	if err != nil {
+		return err
+	}
+
+	err = s.deleteExtTransactionRelationsByTransactionIds(sess, uid, []int64{feeTransaction.TransactionId})
+
+	if err != nil {
+		return err
+	}
+
+	if feeTransaction.Amount != 0 {
+		sourceAccount.UpdatedUnixTime = now
+		updatedRows, err := s.updateAccountBalance(sess, sourceAccount, feeTransaction.Amount)
+
+		if err != nil {
+			return err
+		} else if updatedRows < 1 {
+			return errs.ErrDatabaseOperationFailed
+		}
+	}
+
+	return nil
+}
+
 func (s *TransactionService) isAccountIdValid(transaction *models.Transaction) error {
 	if transaction.Type == models.TRANSACTION_DB_TYPE_MODIFY_BALANCE {
 		if transaction.RelatedAccountId != 0 && transaction.RelatedAccountId != transaction.AccountId {
@@ -3506,6 +3977,30 @@ func (s *TransactionService) isCategoryValid(sess datastore.DatabaseSession, tra
 		if parentCategory.Hidden {
 			return errs.ErrCannotUseHiddenTransactionCategory
 		}
+	}
+
+	return nil
+}
+
+func (s *TransactionService) isTransferFeeCategoryValid(sess datastore.DatabaseSession, uid int64, categoryId int64) error {
+	if categoryId <= 0 {
+		return errs.ErrTransferFeeCategoryNotSet
+	}
+
+	categoryTransaction := &models.Transaction{
+		Uid:        uid,
+		Type:       models.TRANSACTION_DB_TYPE_EXPENSE,
+		CategoryId: categoryId,
+	}
+
+	err := s.isCategoryValid(sess, categoryTransaction)
+
+	if err != nil {
+		if errs.IsCustomError(err) {
+			return errs.ErrTransferFeeCategoryInvalid
+		}
+
+		return err
 	}
 
 	return nil

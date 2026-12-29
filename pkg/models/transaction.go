@@ -163,43 +163,46 @@ type TransactionGeoLocationRequest struct {
 
 // TransactionCreateRequest represents all parameters of transaction creation request
 type TransactionCreateRequest struct {
-	Type                 TransactionType                `json:"type" binding:"required"`
-	CategoryId           int64                          `json:"categoryId,string"`
-	Time                 int64                          `json:"time" binding:"required,min=1"`
-	UtcOffset            int16                          `json:"utcOffset" binding:"min=-720,max=840"`
-	SourceAccountId      int64                          `json:"sourceAccountId,string" binding:"required,min=1"`
-	DestinationAccountId int64                          `json:"destinationAccountId,string" binding:"min=0"`
-	SourceAmount         int64                          `json:"sourceAmount" binding:"validTransactionAmount"`
-	DestinationAmount    int64                          `json:"destinationAmount" binding:"validTransactionAmount"`
-	HideAmount           bool                           `json:"hideAmount"`
-	TagIds               []string                       `json:"tagIds"`
-	PictureIds           []string                       `json:"pictureIds"`
-	Comment              string                         `json:"comment" binding:"max=255"`
-	GeoLocation          *TransactionGeoLocationRequest `json:"geoLocation" binding:"omitempty"`
-	ClientSessionId      string                         `json:"clientSessionId"`
+	Type                   TransactionType                `json:"type" binding:"required"`
+	CategoryId             int64                          `json:"categoryId,string"`
+	Time                   int64                          `json:"time" binding:"required,min=1"`
+	UtcOffset              int16                          `json:"utcOffset" binding:"min=-720,max=840"`
+	SourceAccountId        int64                          `json:"sourceAccountId,string" binding:"required,min=1"`
+	DestinationAccountId   int64                          `json:"destinationAccountId,string" binding:"min=0"`
+	SourceAmount           int64                          `json:"sourceAmount" binding:"validTransactionAmount"`
+	DestinationAmount      int64                          `json:"destinationAmount" binding:"validTransactionAmount"`
+	ReimbursementExpenseId int64                          `json:"reimbursementExpenseId,string"`
+	TransferFeeCategoryId  int64                          `json:"transferFeeCategoryId,string"`
+	HideAmount             bool                           `json:"hideAmount"`
+	TagIds                 []string                       `json:"tagIds"`
+	PictureIds             []string                       `json:"pictureIds"`
+	Comment                string                         `json:"comment" binding:"max=255"`
+	GeoLocation            *TransactionGeoLocationRequest `json:"geoLocation" binding:"omitempty"`
+	ClientSessionId        string                         `json:"clientSessionId"`
 }
 
 // TransactionModifyRequest represents all parameters of transaction modification request
 type TransactionModifyRequest struct {
-	Id                   int64                          `json:"id,string" binding:"required,min=1"`
-	Type                 TransactionType                `json:"type" binding:"required"`
-	CategoryId           int64                          `json:"categoryId,string"`
-	Time                 int64                          `json:"time" binding:"required,min=1"`
-	UtcOffset            int16                          `json:"utcOffset" binding:"min=-720,max=840"`
-	SourceAccountId      int64                          `json:"sourceAccountId,string" binding:"required,min=1"`
-	DestinationAccountId int64                          `json:"destinationAccountId,string" binding:"min=0"`
-	SourceAmount         int64                          `json:"sourceAmount" binding:"validTransactionAmount"`
-	DestinationAmount    int64                          `json:"destinationAmount" binding:"validTransactionAmount"`
-	HideAmount           bool                           `json:"hideAmount"`
-	TagIds               []string                       `json:"tagIds"`
-	PictureIds           []string                       `json:"pictureIds"`
-	Comment              string                         `json:"comment" binding:"max=255"`
-	GeoLocation          *TransactionGeoLocationRequest `json:"geoLocation" binding:"omitempty"`
+	Id                    int64                          `json:"id,string" binding:"required,min=1"`
+	Type                  TransactionType                `json:"type" binding:"required"`
+	CategoryId            int64                          `json:"categoryId,string"`
+	Time                  int64                          `json:"time" binding:"required,min=1"`
+	UtcOffset             int16                          `json:"utcOffset" binding:"min=-720,max=840"`
+	SourceAccountId       int64                          `json:"sourceAccountId,string" binding:"required,min=1"`
+	DestinationAccountId  int64                          `json:"destinationAccountId,string" binding:"min=0"`
+	SourceAmount          int64                          `json:"sourceAmount" binding:"validTransactionAmount"`
+	DestinationAmount     int64                          `json:"destinationAmount" binding:"validTransactionAmount"`
+	TransferFeeCategoryId int64                          `json:"transferFeeCategoryId,string"`
+	HideAmount            bool                           `json:"hideAmount"`
+	TagIds                []string                       `json:"tagIds"`
+	PictureIds            []string                       `json:"pictureIds"`
+	Comment               string                         `json:"comment" binding:"max=255"`
+	GeoLocation           *TransactionGeoLocationRequest `json:"geoLocation" binding:"omitempty"`
 }
 
 // TransactionCreateBatchRequest represents all parameters of transaction creation batch request
 type TransactionCreateBatchRequest struct {
-	Transactions    []*TransactionCreateRequest `json:"transactions"`
+	Transactions []*TransactionCreateRequest `json:"transactions"`
 }
 
 // TransactionImportRequest represents all parameters of transaction import request
@@ -443,6 +446,8 @@ type TransactionInfoResponse struct {
 	Pictures             TransactionPictureInfoBasicResponseSlice `json:"pictures,omitempty"`
 	Comment              string                                   `json:"comment"`
 	GeoLocation          *TransactionGeoLocationResponse          `json:"geoLocation,omitempty"`
+	Reimbursement        *TransactionReimbursementInfoResponse    `json:"reimbursement,omitempty"`
+	TransferFee          *TransactionTransferFeeInfoResponse      `json:"transferFee,omitempty"`
 	Editable             bool                                     `json:"editable"`
 }
 

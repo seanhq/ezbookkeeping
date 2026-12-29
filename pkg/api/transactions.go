@@ -1253,6 +1253,13 @@ func (a *TransactionsApi) TransactionGetHandler(c *core.WebContext) (any, *errs.
 		transactionResp.Pictures = a.GetTransactionPictureInfoResponseList(pictureInfos, pictureToken)
 	}
 
+	err = a.attachTransactionRelations(c, uid, []*models.TransactionInfoResponse{transactionResp})
+
+	if err != nil {
+		log.Errorf(c, "[transactions.TransactionGetHandler] failed to attach transaction relations for transaction \"id:%d\" of user \"uid:%d\", because %s", transaction.TransactionId, uid, err.Error())
+		return nil, errs.Or(err, errs.ErrOperationFailed)
+	}
+
 	return transactionResp, nil
 }
 
@@ -1298,6 +1305,11 @@ func (a *TransactionsApi) TransactionCreateHandler(c *core.WebContext) (any, *er
 	if transactionCreateReq.Type < models.TRANSACTION_TYPE_MODIFY_BALANCE || transactionCreateReq.Type > models.TRANSACTION_TYPE_TRANSFER {
 		log.Warnf(c, "[transactions.TransactionCreateHandler] transaction type is invalid")
 		return nil, errs.ErrTransactionTypeInvalid
+	}
+
+	if transactionCreateReq.ReimbursementExpenseId > 0 && transactionCreateReq.Type != models.TRANSACTION_TYPE_INCOME {
+		log.Warnf(c, "[transactions.TransactionCreateHandler] reimbursement expense can only be set for income transaction")
+		return nil, errs.ErrReimbursementTransactionMustBeIncome
 	}
 
 	if transactionCreateReq.Type == models.TRANSACTION_TYPE_MODIFY_BALANCE && transactionCreateReq.CategoryId != 0 {
@@ -1390,12 +1402,25 @@ func (a *TransactionsApi) TransactionCreateHandler(c *core.WebContext) (any, *er
 					transactionResp.Pictures = a.GetTransactionPictureInfoResponseList(pictureInfos, pictureToken)
 				}
 
+				err = a.attachTransactionRelations(c, uid, []*models.TransactionInfoResponse{transactionResp})
+
+				if err != nil {
+					log.Errorf(c, "[transactions.TransactionCreateHandler] failed to attach transaction relations for transaction \"id:%d\" of user \"uid:%d\", because %s", transaction.TransactionId, uid, err.Error())
+					return nil, errs.Or(err, errs.ErrOperationFailed)
+				}
+
 				return transactionResp, nil
 			}
 		}
 	}
 
-	err = a.transactions.CreateTransaction(c, transaction, tagIds, pictureIds)
+	if transactionCreateReq.ReimbursementExpenseId > 0 {
+		err = a.transactions.CreateReimbursementTransaction(c, transaction, tagIds, pictureIds, transactionCreateReq.ReimbursementExpenseId)
+	} else if transactionCreateReq.Type == models.TRANSACTION_TYPE_TRANSFER {
+		err = a.transactions.CreateTransferTransaction(c, transaction, tagIds, pictureIds, transactionCreateReq.TransferFeeCategoryId)
+	} else {
+		err = a.transactions.CreateTransaction(c, transaction, tagIds, pictureIds)
+	}
 
 	if err != nil {
 		log.Errorf(c, "[transactions.TransactionCreateHandler] failed to create transaction \"id:%d\" for user \"uid:%d\", because %s", transaction.TransactionId, uid, err.Error())
@@ -1416,6 +1441,13 @@ func (a *TransactionsApi) TransactionCreateHandler(c *core.WebContext) (any, *er
 		}
 
 		transactionResp.Pictures = a.GetTransactionPictureInfoResponseList(pictureInfos, pictureToken)
+	}
+
+	err = a.attachTransactionRelations(c, uid, []*models.TransactionInfoResponse{transactionResp})
+
+	if err != nil {
+		log.Errorf(c, "[transactions.TransactionCreateHandler] failed to attach transaction relations for transaction \"id:%d\" of user \"uid:%d\", because %s", transaction.TransactionId, uid, err.Error())
+		return nil, errs.Or(err, errs.ErrOperationFailed)
 	}
 
 	return transactionResp, nil
@@ -1550,6 +1582,24 @@ func (a *TransactionsApi) TransactionModifyHandler(c *core.WebContext) (any, *er
 		newTransaction.GeoLatitude = transactionModifyReq.GeoLocation.Latitude
 	}
 
+	hasTransferFeeRelation := false
+
+	if newTransaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_OUT {
+		relations, relationsErr := a.transactions.GetTransactionRelationsByTransactionIds(c, uid, []int64{transaction.TransactionId})
+
+		if relationsErr != nil {
+			log.Errorf(c, "[transactions.TransactionModifyHandler] failed to get transaction relations for transaction \"id:%d\" of user \"uid:%d\", because %s", transaction.TransactionId, uid, relationsErr.Error())
+			return nil, errs.Or(relationsErr, errs.ErrOperationFailed)
+		}
+
+		for _, relation := range relations {
+			if relation.Type == models.EXT_TRANSACTION_RELATION_TYPE_TRANSFER_FEE {
+				hasTransferFeeRelation = true
+				break
+			}
+		}
+	}
+
 	if newTransaction.Type == transaction.Type &&
 		newTransaction.CategoryId == transaction.CategoryId &&
 		utils.GetUnixTimeFromTransactionTime(newTransaction.TransactionTime) == utils.GetUnixTimeFromTransactionTime(transaction.TransactionTime) &&
@@ -1563,7 +1613,9 @@ func (a *TransactionsApi) TransactionModifyHandler(c *core.WebContext) (any, *er
 		newTransaction.GeoLongitude == transaction.GeoLongitude &&
 		newTransaction.GeoLatitude == transaction.GeoLatitude &&
 		utils.Int64SliceEquals(tagIds, transactionTagIds) &&
-		utils.Int64SliceEquals(pictureIds, transactionPictureIds) {
+		utils.Int64SliceEquals(pictureIds, transactionPictureIds) &&
+		!hasTransferFeeRelation &&
+		!(newTransaction.Type == models.TRANSACTION_DB_TYPE_TRANSFER_OUT && transactionModifyReq.TransferFeeCategoryId > 0) {
 		return nil, errs.ErrNothingWillBeUpdated
 	}
 
@@ -1628,7 +1680,7 @@ func (a *TransactionsApi) TransactionModifyHandler(c *core.WebContext) (any, *er
 		}
 	}
 
-	err = a.transactions.ModifyTransaction(c, newTransaction, changeToTransfer, len(transactionTagIds), addTransactionTagIds, removeTransactionTagIds, addTransactionPictureIds, removeTransactionPictureIds)
+	err = a.transactions.ModifyTransaction(c, newTransaction, changeToTransfer, len(transactionTagIds), addTransactionTagIds, removeTransactionTagIds, addTransactionPictureIds, removeTransactionPictureIds, transactionModifyReq.TransferFeeCategoryId, true)
 
 	if err != nil {
 		log.Errorf(c, "[transactions.TransactionModifyHandler] failed to update transaction \"id:%d\" for user \"uid:%d\", because %s", transactionModifyReq.Id, uid, err.Error())
@@ -1648,6 +1700,13 @@ func (a *TransactionsApi) TransactionModifyHandler(c *core.WebContext) (any, *er
 		}
 
 		newTransactionResp.Pictures = a.GetTransactionPictureInfoResponseList(newPictureInfos, pictureToken)
+	}
+
+	err = a.attachTransactionRelations(c, uid, []*models.TransactionInfoResponse{newTransactionResp})
+
+	if err != nil {
+		log.Errorf(c, "[transactions.TransactionModifyHandler] failed to attach transaction relations for transaction \"id:%d\" of user \"uid:%d\", because %s", transactionModifyReq.Id, uid, err.Error())
+		return nil, errs.Or(err, errs.ErrOperationFailed)
 	}
 
 	return newTransactionResp, nil
@@ -2016,7 +2075,7 @@ func (a *TransactionsApi) TransactionBatchUpdateAccountsHandler(c *core.WebConte
 			continue
 		}
 
-		err = a.transactions.ModifyTransaction(c, transaction, false, 0, nil, nil, nil, nil)
+		err = a.transactions.ModifyTransaction(c, transaction, false, 0, nil, nil, nil, nil, 0, false)
 
 		if err != nil {
 			log.Errorf(c, "[transactions.TransactionBatchUpdateAccountsHandler] failed to update transaction \"id:%d\" for user \"uid:%d\", because %s", transaction.TransactionId, uid, err.Error())
@@ -3342,6 +3401,109 @@ func (a *TransactionsApi) getTransactionUsedAccounts(c *core.WebContext, uid int
 	return accountMap, nil
 }
 
+func (a *TransactionsApi) attachTransactionRelations(c *core.WebContext, uid int64, responses []*models.TransactionInfoResponse) error {
+	if a.transactions == nil || len(responses) < 1 {
+		return nil
+	}
+
+	responseMap := make(map[int64][]*models.TransactionInfoResponse, len(responses))
+	transactionIds := make([]int64, 0, len(responses))
+
+	for _, response := range responses {
+		if response == nil || response.Id <= 0 {
+			continue
+		}
+
+		responseMap[response.Id] = append(responseMap[response.Id], response)
+		transactionIds = append(transactionIds, response.Id)
+	}
+
+	if len(transactionIds) < 1 {
+		return nil
+	}
+
+	relations, err := a.transactions.GetTransactionRelationsByTransactionIds(c, uid, transactionIds)
+
+	if err != nil {
+		return err
+	} else if len(relations) < 1 {
+		return nil
+	}
+
+	allTransactionIds := make([]int64, 0, len(transactionIds)+len(relations)*2)
+	allTransactionIds = append(allTransactionIds, transactionIds...)
+
+	for _, relation := range relations {
+		allTransactionIds = append(allTransactionIds, relation.TransactionId, relation.RelatedTransactionId)
+	}
+
+	transactions, err := a.transactions.GetTransactionsByTransactionIds(c, uid, utils.ToUniqueInt64Slice(allTransactionIds))
+
+	if err != nil {
+		return err
+	}
+
+	transactionMap := a.transactions.GetTransactionMapByList(transactions)
+
+	for _, relation := range relations {
+		primaryTransaction := transactionMap[relation.TransactionId]
+		relatedTransaction := transactionMap[relation.RelatedTransactionId]
+
+		if primaryTransaction == nil || relatedTransaction == nil {
+			continue
+		}
+
+		if relation.Type == models.EXT_TRANSACTION_RELATION_TYPE_REIMBURSEMENT {
+			if primaryTransaction.Type != models.TRANSACTION_DB_TYPE_EXPENSE || relatedTransaction.Type != models.TRANSACTION_DB_TYPE_INCOME {
+				continue
+			}
+
+			info := &models.TransactionReimbursementInfoResponse{
+				ExpenseTransactionId: primaryTransaction.TransactionId,
+				ExpenseAccountId:     primaryTransaction.AccountId,
+				ExpenseCategoryId:    primaryTransaction.CategoryId,
+				ExpenseAmount:        primaryTransaction.Amount,
+				ExpenseTime:          utils.GetUnixTimeFromTransactionTime(primaryTransaction.TransactionTime),
+				IncomeTransactionId:  relatedTransaction.TransactionId,
+				IncomeAccountId:      relatedTransaction.AccountId,
+				IncomeCategoryId:     relatedTransaction.CategoryId,
+				IncomeAmount:         relatedTransaction.Amount,
+				IncomeTime:           utils.GetUnixTimeFromTransactionTime(relatedTransaction.TransactionTime),
+			}
+
+			for _, response := range responseMap[primaryTransaction.TransactionId] {
+				response.Reimbursement = info
+			}
+
+			for _, response := range responseMap[relatedTransaction.TransactionId] {
+				response.Reimbursement = info
+			}
+		} else if relation.Type == models.EXT_TRANSACTION_RELATION_TYPE_TRANSFER_FEE {
+			if primaryTransaction.Type != models.TRANSACTION_DB_TYPE_TRANSFER_OUT || relatedTransaction.Type != models.TRANSACTION_DB_TYPE_EXPENSE {
+				continue
+			}
+
+			info := &models.TransactionTransferFeeInfoResponse{
+				TransferTransactionId: primaryTransaction.TransactionId,
+				FeeTransactionId:      relatedTransaction.TransactionId,
+				FeeAccountId:          relatedTransaction.AccountId,
+				FeeCategoryId:         relatedTransaction.CategoryId,
+				FeeAmount:             relatedTransaction.Amount,
+			}
+
+			for _, response := range responseMap[primaryTransaction.TransactionId] {
+				response.TransferFee = info
+			}
+
+			for _, response := range responseMap[relatedTransaction.TransactionId] {
+				response.TransferFee = info
+			}
+		}
+	}
+
+	return nil
+}
+
 func (a *TransactionsApi) getTransactionResponseListResult(c *core.WebContext, user *models.User, transactions []*models.Transaction, allAccounts map[int64]*models.Account, categoryMap map[int64]*models.TransactionCategory, tagMap map[int64]*models.TransactionTag, allTransactionTagIds map[int64][]int64, pictureInfoMap map[int64][]*models.TransactionPictureInfo, clientTimezone *time.Location, withPictures bool, trimAccount bool, trimCategory bool, trimTag bool) (models.TransactionInfoResponseSlice, error) {
 	var err error
 	pictureToken := ""
@@ -3398,6 +3560,12 @@ func (a *TransactionsApi) getTransactionResponseListResult(c *core.WebContext, u
 	}
 
 	sort.Sort(result)
+
+	err = a.attachTransactionRelations(c, user.Uid, result)
+
+	if err != nil {
+		return nil, err
+	}
 
 	return result, nil
 }
