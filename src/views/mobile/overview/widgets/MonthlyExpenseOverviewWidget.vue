@@ -1,5 +1,5 @@
 <template>
-    <f7-card class="home-summary-card no-margin-top margin-bottom" :class="{ 'skeleton-text': loading }" :style="cardStyle">
+    <f7-card class="home-summary-card no-margin-top margin-bottom" :class="{ 'skeleton-text': loading, 'mountain-sky': useDefaultBackground }" :style="cardStyle">
         <f7-card-header class="display-block" :style="cardHeaderStyle">
             <p class="no-margin">
                 <span class="card-header-content" v-if="loading">
@@ -62,8 +62,10 @@ const isDarkMode = computed<boolean>(() => environmentsStore.framework7DarkMode 
 const backgroundColor = computed<ColorValue>(() => isDarkMode.value ?
     props.darkBackgroundColor ?? DEFAULT_MOBILE_OVERVIEW_WIDGET_DARK_BACKGROUND_COLOR :
     props.lightBackgroundColor ?? DEFAULT_MOBILE_OVERVIEW_WIDGET_LIGHT_BACKGROUND_COLOR);
-const foregroundColor = computed<ColorValue>(() => getContrastTextColor(backgroundColor.value));
-const iconColor = computed<ColorValue>(() => getContrastIconColor(backgroundColor.value));
+const useDefaultBackground = computed(() => backgroundColor.value === (isDarkMode.value ?
+    DEFAULT_MOBILE_OVERVIEW_WIDGET_DARK_BACKGROUND_COLOR : DEFAULT_MOBILE_OVERVIEW_WIDGET_LIGHT_BACKGROUND_COLOR));
+const foregroundColor = computed<ColorValue>(() => useDefaultBackground.value ? 'ffffff' : getContrastTextColor(backgroundColor.value));
+const iconColor = computed<ColorValue>(() => useDefaultBackground.value ? 'ffffff' : getContrastIconColor(backgroundColor.value));
 
 const cardStyle = computed<Record<string, string>>(() => ({
     'background-color': getDisplayColor(backgroundColor.value),
@@ -100,3 +102,39 @@ const {
     getDisplayExpenseAmount
 } = usePeriodStatisticsWidgetBase({});
 </script>
+
+<style>
+.home-summary-card.mountain-sky {
+    background-image: linear-gradient(90deg, #101d47 0%, transparent 85%),
+                      linear-gradient(transparent 28%, #111b46 85%),
+                      url('./mountain-sky.svg');
+    background-size: cover;
+    background-position: center;
+    background-color: #111b46 !important;
+}
+
+.home-summary-card .card-header {
+    overflow-wrap: anywhere;
+    padding-inline: 20px;
+    padding-bottom: 18px;
+}
+
+.home-summary-card .home-summary-month {
+    font-size: 1.1em;
+}
+
+.home-summary-card .month-expense {
+    font-size: clamp(26px, 8vw, 36px);
+    line-height: 1.5;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.home-summary-card .home-summary-misc {
+    font-size: 0.85em;
+}
+
+.home-summary-misc > span:first-child {
+    margin-inline-end: 6px;
+}
+</style>

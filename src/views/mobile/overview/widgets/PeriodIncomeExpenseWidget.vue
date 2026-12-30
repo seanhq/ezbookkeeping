@@ -1,5 +1,5 @@
 <template>
-    <f7-list strong inset dividers class="overview-transaction-list no-margin-top margin-bottom" :class="{ 'skeleton-text': loading }">
+    <f7-list strong inset dividers class="period-summary overview-transaction-list no-margin-top margin-bottom" :class="{ 'skeleton-text': loading }">
         <f7-list-item chevron-center :key="period.dateRange.type"
                       :link="`/transaction/list?${overviewStore.getTransactionListPageParams({ dateType: period.dateRange.type })}`"
                       v-for="period in displayedPeriods">

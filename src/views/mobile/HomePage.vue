@@ -1,5 +1,5 @@
 <template>
-    <f7-page ptr @ptr:refresh="reload" @page:afterin="onPageAfterIn">
+    <f7-page class="overview-page" ptr @ptr:refresh="reload" @page:afterin="onPageAfterIn">
         <f7-navbar>
             <f7-nav-title :title="tt('global.app.title')"></f7-nav-title>
         </f7-navbar>
@@ -20,7 +20,7 @@
                      href="/transaction/add"
                      :aria-label="tt('Add Transaction')"
                      @taphold="openTransactionTemplatePopover">
-                <f7-icon f7="plus_square" class="ebk-tarbar-big-icon" aria-hidden="true"></f7-icon>
+                <f7-icon f7="plus" class="add-transaction-icon" aria-hidden="true"></f7-icon>
             </f7-link>
             <f7-link class="link" href="/statistic/transaction" :aria-label="tt('Statistics')">
                 <f7-icon f7="chart_pie" aria-hidden="true"></f7-icon>
@@ -358,37 +358,55 @@ init();
 </script>
 
 <style>
-.home-summary-card {
-    background-color: var(--f7-color-yellow);
+.overview-page {
+    --f7-page-bg-color: #f2f5fb;
+    --overview-shadow: 0 6px 20px rgba(29, 52, 99, 0.07);
 }
 
-.home-summary-card .home-summary-month {
-    font-size: 1.3em;
+.dark .overview-page {
+    --f7-page-bg-color: #101420;
+    --overview-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
-.home-summary-card .month-expense {
-    font-size: 1.5em;
+.overview-page .mobile-overview-dashboard {
+    padding-block: 12px 20px;
+    font-variant-numeric: tabular-nums;
 }
 
-.home-summary-card .home-summary-misc {
-    opacity: 0.6;
+.overview-page .mobile-overview-dashboard-item > :is(.card, .list.inset) {
+    border-radius: 20px;
+    box-shadow: var(--overview-shadow);
 }
 
-.home-summary-misc > span {
-    margin-inline-end: 4px;
+.overview-page .mobile-overview-dashboard-item > .list.inset > ul {
+    border-radius: inherit;
 }
 
-.home-summary-misc > span:last-child {
-    margin-inline-end: 0;
+.overview-page .period-summary .item-media {
+    width: 38px;
+    height: 38px;
+    justify-content: center;
+    border-radius: 13px;
+    color: #465dd4;
+    background: #edf0ff;
 }
 
-.dark .home-summary-card {
-    background-color: var(--f7-theme-color);
+.dark .overview-page .period-summary .item-media {
+    color: #a9b9ff;
+    background: #29314c;
 }
 
-.dark .home-summary-card a {
-    color: var(--f7-text-color);
-    opacity: 0.6;
+.overview-page .period-summary .item-media i {
+    font-size: 21px;
+}
+
+.overview-page .period-summary .item-title,
+.overview-page .period-summary .overview-transaction-amount {
+    font-weight: 600;
+}
+
+.overview-page .period-summary .overview-transaction-amount small {
+    font-size: 0.95em;
 }
 
 .overview-transaction-list .item-title > div {
@@ -426,11 +444,20 @@ init();
     margin-top: var(--ebk-icon-text-margin);
 }
 
-.tabbar.main-tabbar .link i.ebk-tarbar-big-icon {
-    font-size: var(--ebk-big-icon-button-size);
-    width: var(--ebk-big-icon-button-size);
-    height: var(--ebk-big-icon-button-size);
-    line-height: var(--ebk-big-icon-button-size);
+.tabbar.main-tabbar .link i.add-transaction-icon {
+    width: 44px;
+    height: 40px;
+    line-height: 40px;
+    font-size: 24px;
+    text-align: center;
+    border-radius: 15px;
+    color: white;
+    background: linear-gradient(135deg, #3474e6, #6846db);
+    box-shadow: 0 3px 9px rgba(68, 83, 205, 0.28);
+}
+
+.tabbar.main-tabbar .link:active .add-transaction-icon {
+    transform: scale(0.94);
 }
 
 .template-popover-menu .popover-inner {
