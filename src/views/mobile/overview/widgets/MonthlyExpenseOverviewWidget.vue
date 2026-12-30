@@ -107,7 +107,7 @@ const {
 .home-summary-card.mountain-sky {
     background-image: linear-gradient(90deg, #101d47 0%, transparent 85%),
                       linear-gradient(transparent 28%, #111b46 85%),
-                      url('./mountain-sky.svg');
+                      url('../../../../styles/mountain-sky.svg');
     background-size: cover;
     background-position: center;
     background-color: #111b46 !important;

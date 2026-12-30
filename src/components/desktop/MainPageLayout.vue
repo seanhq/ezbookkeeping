@@ -93,7 +93,7 @@
                                     <v-btn class="add-transaction-button ms-2" color="primary" density="comfortable" variant="flat"
                                            :aria-label="tt('Add Transaction')" :icon="true"
                                            @click="showAddDialogInTransactionListPage">
-                                        <v-icon :icon="mdiPlus" size="22" />
+                                        <v-icon color="white" :icon="mdiPlus" size="22" />
                                         <v-tooltip activator="parent">{{ tt('Add Transaction') }}</v-tooltip>
                                     </v-btn>
                                 </router-link>
@@ -325,6 +325,8 @@ function showAddDialogInTransactionListPage(): void {
     --v-btn-height: 32px;
     width: 38px;
     min-width: 38px;
+    background-image: linear-gradient(135deg, #3474e6, #6846db);
+    box-shadow: 0 3px 8px rgba(68, 83, 205, 0.24);
     border-radius: 10px;
 }
 
