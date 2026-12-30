@@ -695,12 +695,11 @@ import {
     type TextualYearMonth,
     type Year0BasedMonth,
     type TimeRangeAndDateType,
-    KnownDateTimeFormat,
     DateRangeScene,
     DateRange
 } from '@/core/datetime.ts';
 import { AmountFilterType } from '@/core/numeral.ts';
-import { TransactionAmountType, TransactionType } from '@/core/transaction.ts';
+import { TransactionType } from '@/core/transaction.ts';
 import type { TransactionCategory } from '@/models/transaction_category.ts';
 import { type Transaction, TransactionTagFilter } from '@/models/transaction.ts';
 
@@ -711,7 +710,6 @@ import {
 } from '@/lib/common.ts';
 import { BIG_DECIMAL_ZERO } from '@/lib/numeral.ts';
 import {
-    parseDateTimeFromKnownDateTimeFormat,
     getCurrentUnixTime,
     parseDateTimeFromUnixTime,
     getDayFirstDateTimeBySpecifiedUnixTime,
@@ -745,7 +743,6 @@ const props = defineProps<{
 
 const {
     tt,
-    formatDateTimeToShortDate,
     getCurrentLanguageTextDirection,
     getWeekdayShortName,
     formatNumberToLocalizedNumeralsWithoutDigitGrouping
@@ -763,7 +760,6 @@ const {
     fiscalYearStart,
     selectedAccountDefaultCurrency,
     showTotalAmountInTransactionListPage,
-    totalAmountTypeInTransactionListPage,
     showTagInTransactionListPage,
     showPictureIndicatorInTransactionListPage,
     allDateRanges,
@@ -801,8 +797,8 @@ const {
     isSameAsDefaultTimezoneOffsetMinutes,
     canAddTransaction,
     hasMonthTotalAmount,
-    getDailyTotalAmounts,
-    getDisplayTotalAmount,
+    calendarTotals,
+    selectedDaySummary,
     getDisplayMonthTotalAmount,
     getDisplayTime,
     getDisplayLongYearMonth,
@@ -830,31 +826,6 @@ const showDeleteActionSheet = ref<boolean>(false);
 
 const textDirection = computed<TextDirection>(() => getCurrentLanguageTextDirection());
 const isDarkMode = computed<boolean>(() => environmentsStore.framework7DarkMode || false);
-
-const calendarTotals = computed(() => getDailyTotalAmounts(currentMonthTransactionData.value));
-
-const selectedDaySummary = computed(() => {
-    if (loading.value || !currentCalendarDate.value || !showTotalAmountInTransactionListPage.value) {
-        return null;
-    }
-
-    const date = parseDateTimeFromKnownDateTimeFormat(currentCalendarDate.value, KnownDateTimeFormat.DefaultDate);
-    const totals = date && calendarTotals.value?.[date.getGregorianCalendarDay()];
-
-    if (!date || !totals?.transactionCount) {
-        return null;
-    }
-
-    const flows = totalAmountTypeInTransactionListPage.value === TransactionAmountType.InflowsAndOutflows;
-    const currency = selectedAccountDefaultCurrency.value;
-    return {
-        date: formatDateTimeToShortDate(date),
-        incomeLabel: flows ? 'Inflow' : 'Income',
-        expenseLabel: flows ? 'Outflow' : 'Expense',
-        income: getDisplayTotalAmount(totals.income, currency, '', totals.incompleteIncome),
-        expense: getDisplayTotalAmount(totals.expense, currency, '', totals.incompleteExpense)
-    };
-});
 
 const transactions = computed<TransactionMonthList[]>(() => {
     if (loading.value) {

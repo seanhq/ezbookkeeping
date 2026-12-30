@@ -78,4 +78,78 @@
             }
         }
     }
+
+    .dp--main.narrow-calendar {
+        .dp--menu {
+            --dp-menu-padding: 4px 2px;
+        }
+
+        .dp--calendar-row {
+            --dp-cell-padding: 1px;
+            font-size: 14px;
+            line-height: 1.25;
+        }
+
+        .dp--calendar .dp--calendar-row > .dp--calendar-item .transaction-calendar-daily-amounts {
+            font-variant-numeric: tabular-nums;
+
+            > span.transaction-calendar-daily-amount {
+                font-size: 12px;
+                font-weight: 600;
+                letter-spacing: -0.025em;
+                line-height: 1.3;
+            }
+
+            > span.transaction-calendar-alternate-date {
+                margin-top: 0;
+                font-size: 11px;
+            }
+        }
+
+        &:not(.auto-height-calendar) .dp--calendar .dp--calendar-row {
+            --dp-cell-size: 72px;
+        }
+    }
+
+    .dp--main.transaction-calendar .dp--calendar .dp--calendar-row > .dp--calendar-item
+    .transaction-calendar-daily-amounts > span.transaction-calendar-daily-amount:is(.text-income, .text-expense) {
+        display: flex;
+        justify-content: center;
+        direction: ltr;
+
+        > span {
+            flex: none;
+        }
+    }
+
+    .calendar-day-summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+        margin-block-start: 10px;
+        padding: 12px;
+        border-radius: 12px;
+        background: rgba(var(--v-theme-primary), 0.065);
+        font-variant-numeric: tabular-nums;
+        font-size: 13px;
+
+        > div {
+            flex: 1 0 auto;
+            max-width: 100%;
+            overflow-wrap: anywhere;
+        }
+
+        bdi {
+            display: block;
+            font-size: 16px;
+            font-weight: 600;
+        }
+    }
+}
+
+@media (max-width: 600px) {
+    .v-card-text.transaction-calendar-container {
+        padding-inline: 4px;
+    }
 }

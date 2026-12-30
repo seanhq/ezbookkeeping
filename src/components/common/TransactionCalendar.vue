@@ -1,7 +1,7 @@
 <template>
-    <vue-date-picker inline auto-apply
+    <vue-date-picker v-measure-calendar inline auto-apply
                      model-type="yyyy-MM-dd"
-                     :class="`transaction-calendar ${alternateDates ? 'transaction-calendar-with-alternate-date' : ''} ${calendarClass}`"
+                     :class="`transaction-calendar ${narrow ? 'narrow-calendar' : ''} ${alternateDates ? 'transaction-calendar-with-alternate-date' : ''} ${calendarClass}`"
                      :config="{ noSwipe: true, monthChangeOnArrows: false, monthChangeOnScroll: false }"
                      :time-config="{ enableTimePicker: false }"
                      :input-attrs="{ clearable: false }"
@@ -38,7 +38,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, type ObjectDirective } from 'vue';
+import { computed, ref, type ObjectDirective } from 'vue';
 import { useI18n } from '@/locales/helpers.ts';
 
 import { useUserStore } from '@/stores/user.ts';
@@ -86,7 +86,24 @@ const {
 
 const userStore = useUserStore();
 
-const dayNames = computed<string[]>(() => arrangeArrayWithNewStartIndex(props.weekDayNameType === 'short' ? getAllShortWeekdayNames() : getAllLongWeekdayNames(), firstDayOfWeek.value));
+// A dashboard widget can be narrow even on a wide desktop.
+const narrow = ref(false);
+let calendarObserver: ResizeObserver | undefined;
+const vMeasureCalendar: ObjectDirective<HTMLElement> = {
+    mounted(el) {
+        calendarObserver = new ResizeObserver(([entry]) => {
+            if (entry) {
+                narrow.value = entry.contentRect.width < 700;
+            }
+        });
+        calendarObserver.observe(el);
+    },
+    unmounted() {
+        calendarObserver?.disconnect();
+    }
+};
+
+const dayNames = computed<string[]>(() => arrangeArrayWithNewStartIndex(narrow.value || props.weekDayNameType === 'short' ? getAllShortWeekdayNames() : getAllLongWeekdayNames(), firstDayOfWeek.value));
 const firstDayOfWeek = computed<WeekDayValue>(() => userStore.currentUserFirstDayOfWeek);
 
 const dateTime = computed<TextualYearMonthDay | ''>({
@@ -143,7 +160,7 @@ function hasVisibleAmount(day: number): boolean {
 // Scaling only the inner text keeps the seven columns and the date hit targets stable.
 const vFitAmount: ObjectDirective<HTMLElement> = {
     mounted(el) {
-        if (!props.compactAmounts || !el.parentElement) {
+        if (!el.parentElement) {
             return;
         }
 
@@ -172,7 +189,7 @@ const compactNumber = computed(() => new Intl.NumberFormat(getCurrentLanguageTag
 function getDailyAmount(amount: BigDecimal, direction: string, incomplete: boolean): string {
     const suffix = incomplete ? INCOMPLETE_AMOUNT_SUFFIX : '';
 
-    if (!props.compactAmounts) {
+    if (!props.compactAmounts && !narrow.value) {
         return formatAmountToLocalizedNumeralsWithCurrency(amount, props.defaultCurrency) + suffix;
     }
 

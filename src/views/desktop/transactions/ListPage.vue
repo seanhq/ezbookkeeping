@@ -173,7 +173,7 @@
                                     </v-btn>
                                 </div>
                                 <v-spacer/>
-                                <div class="skeleton-no-margin d-flex align-center" v-if="showTotalAmountInTransactionListPage && currentMonthTotalAmount">
+                                <div class="transaction-range-totals skeleton-no-margin d-flex align-center" v-if="showTotalAmountInTransactionListPage && currentMonthTotalAmount">
                                     <span class="ms-2 text-body-large">{{ totalAmountTypeInTransactionListPage === TransactionAmountType.IncomeAndExpense ? tt('Total Income') : tt('Total Inflows') }}</span>
                                     <span class="text-income ms-2" v-if="loading">
                                         <v-skeleton-loader type="text" style="width: 60px" :loading="true"></v-skeleton-loader>
@@ -206,8 +206,19 @@
                                                   :default-currency="selectedAccountDefaultCurrency"
                                                   :min-date="transactionCalendarMinDate"
                                                   :max-date="transactionCalendarMaxDate"
-                                                  :daily-total-amounts="getDailyTotalAmounts(currentMonthTransactionData)"
+                                                  :daily-total-amounts="calendarTotals"
                                                   v-model="currentCalendarDate"></transaction-calendar>
+                            <div class="calendar-day-summary" aria-live="polite" v-if="selectedDaySummary">
+                                <time :datetime="currentCalendarDate">{{ selectedDaySummary.date }}</time>
+                                <div>
+                                    <span>{{ tt(selectedDaySummary.incomeLabel) }}</span>
+                                    <bdi class="text-income">{{ selectedDaySummary.income }}</bdi>
+                                </div>
+                                <div>
+                                    <span>{{ tt(selectedDaySummary.expenseLabel) }}</span>
+                                    <bdi class="text-expense">{{ selectedDaySummary.expense }}</bdi>
+                                </div>
+                            </div>
                         </v-card-text>
 
                         <v-table class="transaction-table" :hover="!loading" v-if="pageType !== TransactionListPageType.Gallery.type">
@@ -917,7 +928,8 @@ const {
     hasVisibleTagsInTagGroup,
     isSameAsDefaultTimezoneOffsetMinutes,
     canAddTransaction,
-    getDailyTotalAmounts,
+    calendarTotals,
+    selectedDaySummary,
     getDisplayMonthTotalAmount,
     getDisplayTime,
     getDisplayLongDate,
@@ -1922,9 +1934,33 @@ init(props);
     --v-input-chips-margin-top: 0px !important;
     --v-input-chips-margin-bottom: 0px !important;
     inline-size: 20rem;
+    max-inline-size: 100%;
 
     .v-field__input {
         min-block-size: 38px !important;
+    }
+}
+
+@media (max-width: 600px) {
+    .transaction-keyword-filter {
+        inline-size: calc(100% - 8px);
+    }
+
+    .transaction-list-datetime-range .transaction-range-totals {
+        display: grid !important;
+        grid-template-columns: auto minmax(0, 1fr);
+        width: 100%;
+        row-gap: 4px;
+
+        > span:nth-child(odd) {
+            margin-inline-start: 0 !important;
+        }
+
+        > span:nth-child(even) {
+            text-align: end;
+            overflow-wrap: anywhere;
+            font-variant-numeric: tabular-nums;
+        }
     }
 }
 

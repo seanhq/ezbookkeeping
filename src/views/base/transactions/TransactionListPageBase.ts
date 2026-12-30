@@ -12,7 +12,7 @@ import { useExchangeRatesStore } from '@/stores/exchangeRates.ts';
 
 import { type TypeAndName, keys, entries } from '@/core/base.ts';
 import type { BigDecimal, NumeralSystem } from '@/core/numeral.ts';
-import { type TextualYearMonthDay, type Year0BasedMonth, type LocalizedDateRange, type WeekDayValue, DateRange, DateRangeScene } from '@/core/datetime.ts';
+import { type TextualYearMonthDay, type Year0BasedMonth, type LocalizedDateRange, type WeekDayValue, DateRange, DateRangeScene, KnownDateTimeFormat } from '@/core/datetime.ts';
 import { AccountType } from '@/core/account.ts';
 import { TransactionType, TransactionAmountType } from '@/core/transaction.ts';
 import { DISPLAY_HIDDEN_AMOUNT, INCOMPLETE_AMOUNT_SUFFIX } from '@/consts/numeral.ts';
@@ -29,6 +29,7 @@ import {
     parseBigDecimal
 } from '@/lib/numeral.ts';
 import {
+    parseDateTimeFromKnownDateTimeFormat,
     getUtcOffsetByUtcOffsetMinutes,
     getTimezoneOffsetMinutes,
     getLocalDatetimeFromUnixTime,
@@ -95,6 +96,7 @@ export function useTransactionListPageBase() {
         getCurrentNumeralSystemType,
         formatDateTimeToLongDateTime,
         formatDateTimeToLongDate,
+        formatDateTimeToShortDate,
         formatDateTimeToShortTime,
         formatDateTimeToGregorianLikeLongYearMonth,
         formatDateRange,
@@ -294,6 +296,31 @@ export function useTransactionListPageBase() {
         }
 
         return null;
+    });
+
+    const calendarTotals = computed(() => getDailyTotalAmounts(currentMonthTransactionData.value));
+
+    const selectedDaySummary = computed(() => {
+        if (loading.value || !currentCalendarDate.value || !showTotalAmountInTransactionListPage.value) {
+            return null;
+        }
+
+        const date = parseDateTimeFromKnownDateTimeFormat(currentCalendarDate.value, KnownDateTimeFormat.DefaultDate);
+        const totals = date && calendarTotals.value?.[date.getGregorianCalendarDay()];
+
+        if (!date || !totals?.transactionCount) {
+            return null;
+        }
+
+        const flows = totalAmountTypeInTransactionListPage.value === TransactionAmountType.InflowsAndOutflows;
+        const currency = selectedAccountDefaultCurrency.value;
+        return {
+            date: formatDateTimeToShortDate(date),
+            incomeLabel: flows ? 'Inflow' : 'Income',
+            expenseLabel: flows ? 'Outflow' : 'Expense',
+            income: getDisplayTotalAmount(totals.income, currency, '', totals.incompleteIncome),
+            expense: getDisplayTotalAmount(totals.expense, currency, '', totals.incompleteExpense)
+        };
     });
 
     const canAddTransaction = computed<boolean>(() => {
@@ -572,14 +599,14 @@ export function useTransactionListPageBase() {
         transactionCalendarMinDate,
         transactionCalendarMaxDate,
         currentMonthTransactionData,
+        calendarTotals,
+        selectedDaySummary,
         canAddTransaction,
         // functions
         hasSubCategoryInQuery,
         hasVisibleTagsInTagGroup,
         isSameAsDefaultTimezoneOffsetMinutes,
         hasMonthTotalAmount,
-        getDailyTotalAmounts,
-        getDisplayTotalAmount,
         getDisplayMonthTotalAmount,
         getDisplayTime,
         getDisplayLongDate,
