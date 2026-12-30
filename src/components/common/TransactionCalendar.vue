@@ -20,8 +20,14 @@
             <div class="transaction-calendar-daily-amounts">
                 <span :class="dayHasTransactionClass && hasVisibleAmount(day) ? dayHasTransactionClass : undefined">{{ getDisplayDay(date) }}</span>
                 <span class="transaction-calendar-alternate-date" v-if="alternateDates && alternateDates[`${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`]">{{ alternateDates[`${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`] }}</span>
-                <span class="transaction-calendar-daily-amount text-income" v-if="showAmount && showIncomeAmount && dailyTotalAmounts && dailyTotalAmounts[day] && dailyTotalAmounts[day].income && (!dailyTotalAmounts[day].income.isZero() || dailyTotalAmounts[day].incompleteIncome)">{{ getDisplayMonthTotalAmount(dailyTotalAmounts[day].income, defaultCurrency, '', dailyTotalAmounts[day].incompleteIncome) }}</span>
-                <span class="transaction-calendar-daily-amount text-expense" v-if="showAmount && showExpenseAmount && dailyTotalAmounts && dailyTotalAmounts[day] && dailyTotalAmounts[day].expense && (!dailyTotalAmounts[day].expense.isZero() || dailyTotalAmounts[day].incompleteExpense)">{{ getDisplayMonthTotalAmount(dailyTotalAmounts[day].expense, defaultCurrency, '', dailyTotalAmounts[day].incompleteExpense) }}</span>
+                <span class="transaction-calendar-daily-amount text-income"
+                      v-if="showAmount && showIncomeAmount && dailyTotalAmounts && dailyTotalAmounts[day] && dailyTotalAmounts[day].income && (!dailyTotalAmounts[day].income.isZero() || dailyTotalAmounts[day].incompleteIncome)">
+                    <span v-fit-amount>{{ getDailyAmount(dailyTotalAmounts[day].income, '+', dailyTotalAmounts[day].incompleteIncome) }}</span>
+                </span>
+                <span class="transaction-calendar-daily-amount text-expense"
+                      v-if="showAmount && showExpenseAmount && dailyTotalAmounts && dailyTotalAmounts[day] && dailyTotalAmounts[day].expense && (!dailyTotalAmounts[day].expense.isZero() || dailyTotalAmounts[day].incompleteExpense)">
+                    <span v-fit-amount>{{ getDailyAmount(dailyTotalAmounts[day].expense, '−', dailyTotalAmounts[day].incompleteExpense) }}</span>
+                </span>
                 <span class="transaction-calendar-daily-amount" v-if="!showAmount">
                     <span class="transaction-calendar-daily-amount-dot text-income" v-if="showIncomeAmount && dailyTotalAmounts && dailyTotalAmounts[day] && dailyTotalAmounts[day].income && (!dailyTotalAmounts[day].income.isZero() || dailyTotalAmounts[day].incompleteIncome)"></span>
                     <span class="transaction-calendar-daily-amount-dot text-expense" v-if="showExpenseAmount && dailyTotalAmounts && dailyTotalAmounts[day] && dailyTotalAmounts[day].expense && (!dailyTotalAmounts[day].expense.isZero() || dailyTotalAmounts[day].incompleteExpense)"></span>
@@ -32,7 +38,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, } from 'vue';
+import { computed, type ObjectDirective } from 'vue';
 import { useI18n } from '@/locales/helpers.ts';
 
 import { useUserStore } from '@/stores/user.ts';
@@ -54,6 +60,7 @@ const props = defineProps<{
     weekDayNameType?: 'long' | 'short';
     dailyTotalAmounts?: Record<string, TransactionTotalAmount>;
     showAmount?: boolean;
+    compactAmounts?: boolean;
     showIncomeAmount?: boolean;
     showExpenseAmount?: boolean;
     showAlternateDate?: boolean;
@@ -68,6 +75,8 @@ const emit = defineEmits<{
 }>();
 
 const {
+    getCurrentLanguageTag,
+    formatBigDecimalToLocalizedNumeralsWithoutDigitGrouping,
     getAllLongWeekdayNames,
     getAllShortWeekdayNames,
     getCalendarDisplayDayOfMonthFromDateTime,
@@ -130,9 +139,48 @@ function hasVisibleAmount(day: number): boolean {
     }
 }
 
-function getDisplayMonthTotalAmount(amount: BigDecimal, currency: string | false, symbol: string, incomplete: boolean): string {
-    const displayAmount = formatAmountToLocalizedNumeralsWithCurrency(amount, currency);
-    return symbol + displayAmount + (incomplete ? INCOMPLETE_AMOUNT_SUFFIX : '');
+// Measure both the natural label and the cell, including after font and viewport changes.
+// Scaling only the inner text keeps the seven columns and the date hit targets stable.
+const vFitAmount: ObjectDirective<HTMLElement> = {
+    mounted(el) {
+        if (!props.compactAmounts || !el.parentElement) {
+            return;
+        }
+
+        const cell = el.parentElement;
+        const observer = new ResizeObserver(() => {
+            const scale = Math.min(1, (cell.clientWidth - 2) / el.offsetWidth);
+            el.style.transform = scale > 0 && scale < 1 ? `scaleX(${scale})` : '';
+        });
+        observer.observe(cell);
+        observer.observe(el);
+        amountObservers.set(el, observer);
+    },
+    unmounted(el) {
+        amountObservers.get(el)?.disconnect();
+        amountObservers.delete(el);
+    }
+};
+
+const amountObservers = new WeakMap<HTMLElement, ResizeObserver>();
+
+const compactNumber = computed(() => new Intl.NumberFormat(getCurrentLanguageTag().replaceAll('_', '-'), {
+    notation: 'compact',
+    maximumSignificantDigits: 3
+}));
+
+function getDailyAmount(amount: BigDecimal, direction: string, incomplete: boolean): string {
+    const suffix = incomplete ? INCOMPLETE_AMOUNT_SUFFIX : '';
+
+    if (!props.compactAmounts) {
+        return formatAmountToLocalizedNumeralsWithCurrency(amount, props.defaultCurrency) + suffix;
+    }
+
+    // Totals are stored in hundredths. Drop grouping and redundant decimals before abbreviating.
+    const value = amount.truncate().divide(100);
+    const digits = formatBigDecimalToLocalizedNumeralsWithoutDigitGrouping(value);
+    const label = digits.length > 7 ? compactNumber.value.format(value.toDoubleNumber()) : digits;
+    return (value.isNegative() ? '' : direction) + label + suffix;
 }
 
 function getDisplayDay(date: Date): string {

@@ -1,7 +1,7 @@
 <template>
     <f7-card class="no-margin-top margin-bottom" :class="{ disabled: loading }">
         <f7-card-content class="transaction-calendar-container no-padding">
-            <transaction-calendar calendar-class="justify-content-center" week-day-name-type="short"
+            <transaction-calendar compact-amounts calendar-class="justify-content-center" week-day-name-type="short"
                                   :readonly="loading || editing" :is-dark-mode="isDarkMode"
                                   :default-currency="false"
                                   :min-date="transactionCalendarMinDate" :max-date="transactionCalendarMaxDate"

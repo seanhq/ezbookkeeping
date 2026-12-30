@@ -579,6 +579,7 @@ export function useTransactionListPageBase() {
         isSameAsDefaultTimezoneOffsetMinutes,
         hasMonthTotalAmount,
         getDailyTotalAmounts,
+        getDisplayTotalAmount,
         getDisplayMonthTotalAmount,
         getDisplayTime,
         getDisplayLongDate,
