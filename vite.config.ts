@@ -4,7 +4,7 @@ import { resolve } from 'path';
 import { type UserConfig, type Plugin, defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue';
 import vuetify from 'vite-plugin-vuetify';
-import { VitePWA } from 'vite-plugin-pwa';
+import { VitePWA, type ManifestOptions } from 'vite-plugin-pwa';
 import Checker from 'vite-plugin-checker';
 import { minify } from 'terser';
 import git from 'git-rev-sync';
@@ -106,6 +106,44 @@ export default defineConfig(() => {
     const licenseContent = fs.readFileSync('./LICENSE', { encoding: 'utf-8' });
     const buildUnixTime = process.env['buildUnixTime'] || '';
 
+    const manifest = {
+        name: 'ezBookkeeping',
+        short_name: 'ezBookkeeping',
+        description: 'An open source, powerful, self-hosted personal finance app that is easy to use.',
+        theme_color: '#C67E48',
+        background_color: '#F6F7F8',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        related_applications: [],
+        prefer_related_applications: false,
+        icons: [
+            {
+                src: 'img/ezbookkeeping-192.png',
+                sizes: '192x192',
+                type: 'image/png'
+            },
+            {
+                src: 'img/ezbookkeeping-512.png',
+                sizes: '512x512',
+                type: 'image/png'
+            }
+        ],
+        share_target: {
+            action: './__share__image__',
+            method: 'POST',
+            enctype: 'multipart/form-data',
+            params: {
+                files: [
+                    {
+                        'name': 'image',
+                        'accept': ['image/*']
+                    }
+                ]
+            }
+        }
+    } satisfies Partial<ManifestOptions>;
+
     const options: UserConfig = {
         root: SRC_DIR,
         publicDir: PUBLIC_DIR,
@@ -156,43 +194,7 @@ export default defineConfig(() => {
                 filename: 'sw.ts',
                 injectRegister: false,
                 manifestFilename: 'manifest.json',
-                manifest: {
-                    name: 'ezBookkeeping',
-                    short_name: 'ezBookkeeping',
-                    description: 'An open source, powerful, self-hosted personal finance app that is easy to use.',
-                    theme_color: '#C67E48',
-                    background_color: '#F6F7F8',
-                    start_url: './',
-                    scope: './',
-                    display: 'standalone',
-                    related_applications: [],
-                    prefer_related_applications: false,
-                    icons: [
-                        {
-                            src: 'img/ezbookkeeping-192.png',
-                            sizes: '192x192',
-                            type: 'image/png'
-                        },
-                        {
-                            src: 'img/ezbookkeeping-512.png',
-                            sizes: '512x512',
-                            type: 'image/png'
-                        }
-                    ],
-                    share_target: {
-                        action: './__share__image__',
-                        method: 'POST',
-                        enctype: 'multipart/form-data',
-                        params: {
-                            files: [
-                                {
-                                    'name': 'image',
-                                    'accept': ['image/*']
-                                }
-                            ]
-                        }
-                    }
-                },
+                manifest,
                 injectManifest: {
                     globDirectory: 'dist/',
                     globPatterns: ['**/*.{js,css,html,ico,png,jpg,jpeg,gif,tiff,bmp,ttf,woff,woff2,svg,eot}'],
@@ -211,7 +213,43 @@ export default defineConfig(() => {
                     ],
                     maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5 MB
                 }
-            })
+            }),
+            {
+                name: 'mobile-app-manifest',
+                apply: 'build',
+                enforce: 'post',
+                transformIndexHtml: {
+                    order: 'post',
+                    handler(html, ctx) {
+                        if (ctx.path !== '/mobile.html') {
+                            return html;
+                        }
+
+                        // VitePWA injects the desktop manifest into every entry point.
+                        return html.replace('href="./manifest.json"', 'href="./img/mobile-manifest.json"');
+                    }
+                },
+                generateBundle() {
+                    // The server exposes img/ as a static directory. Resolve URLs from there.
+                    const mobileManifest = {
+                        ...manifest,
+                        id: '/mobile',
+                        start_url: '../mobile',
+                        scope: '../',
+                        display: 'fullscreen',
+                        theme_color: '#f6f6f8',
+                        background_color: '#f6f6f8',
+                        icons: manifest.icons.map(icon => ({ ...icon, src: '../' + icon.src })),
+                        share_target: { ...manifest.share_target, action: '../__share__image__' }
+                    } satisfies Partial<ManifestOptions>;
+
+                    this.emitFile({
+                        type: 'asset',
+                        fileName: 'img/mobile-manifest.json',
+                        source: JSON.stringify(mobileManifest)
+                    });
+                }
+            }
         ],
         worker: {
             plugins: () => [

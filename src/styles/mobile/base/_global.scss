@@ -14,3 +14,19 @@ input::-webkit-inner-spin-button {
 input[type=number] {
     -moz-appearance: textfield;
 }
+
+/* Framework7 already offsets toolbar controls by the device insets. */
+@media (display-mode: fullscreen), (display-mode: standalone) {
+    html:root, html:root body {
+        color-scheme: light;
+        background-color: #f6f6f8;
+    }
+    html:root.dark, html:root.dark body {
+        color-scheme: dark;
+        background-color: #121212;
+    }
+    html:root .toolbar.toolbar-bottom {
+        --f7-toolbar-bg-color: var(--f7-page-bg-color);
+        background-color: var(--f7-page-bg-color);
+    }
+}
