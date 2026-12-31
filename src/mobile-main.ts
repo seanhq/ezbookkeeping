@@ -87,6 +87,8 @@ import AIImageRecognitionSheet from '@/components/mobile/AIImageRecognitionSheet
 
 import TextareaAutoSize from '@/directives/mobile/textareaAutoSize.ts';
 
+import '@fontsource-variable/nunito';
+import 'lxgw-wenkai-screen-webfont/lxgwwenkaigbscreen.css';
 import '@/styles/mobile/index.scss';
 import '@/styles/mobile/font-size-default.scss';
 import '@/styles/mobile/font-size-small.scss';

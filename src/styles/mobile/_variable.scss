@@ -55,17 +55,20 @@
 }
 
 html.ios {
-    --f7-page-bg-color: #edf5fb;
+    --f7-font-family: "Nunito Variable", "LXGW WenKai Screen", sans-serif;
+    --f7-text-color: #493524;
+    --f7-page-bg-color: #f6efde;
     --f7-list-inset-border-radius: 20px;
-    --ebk-primary-color: 23, 107, 184;
-    --ebk-list-panel: #fff;
+    --ebk-primary-color: 93, 112, 65;
+    --ebk-list-panel: #fffdf5;
     --ebk-list-line: #16386216;
 }
 
 html.ios.dark {
-    --f7-page-bg-color: #090f20;
-    --ebk-primary-color: 129, 239, 223;
-    --ebk-list-panel: #151f36;
+    --f7-text-color: #fff3d9;
+    --f7-page-bg-color: #241f1c;
+    --ebk-primary-color: 242, 192, 125;
+    --ebk-list-panel: #342e28;
     --ebk-list-line: #c5dcff19;
 }
 
@@ -83,4 +86,9 @@ html.ios.dark {
     background: var(--ebk-list-line);
     border-radius: 12px;
     box-shadow: 0 0 0 4px var(--ebk-list-line);
+}
+
+.dp--main, .dp--main .dp--menu, .dp--calendar-header-item {
+    --dp-font-family: "Nunito Variable", "LXGW WenKai Screen", sans-serif;
+    font-family: var(--dp-font-family);
 }

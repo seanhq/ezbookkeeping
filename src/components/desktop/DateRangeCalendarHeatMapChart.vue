@@ -183,6 +183,7 @@ const chartOptions = computed<object>(() => {
     const outlierThreshold = heatMapData.value.outlierThreshold?.toDoubleNumber();
 
     return {
+        textStyle: { fontFamily: '"Nunito Variable", "LXGW WenKai Screen", sans-serif' },
         tooltip: {
             backgroundColor: isDarkMode.value ? '#333' : '#fff',
             borderColor: isDarkMode.value ? '#333' : '#fff',
@@ -216,7 +217,7 @@ const chartOptions = computed<object>(() => {
             max: outlierThreshold ?? heatMapData.value.maxValue.toDoubleNumber(),
             unboundedRange: !isNumber(outlierThreshold),
             inRange: {
-                color: isDarkMode.value ? [ '#26324c', '#81efdf' ] : [ '#e8f3fb', '#176bb8' ]
+                color: isDarkMode.value ? [ '#4e4237', '#f2c07d' ] : [ '#f5ead4', '#5d7041' ]
             },
             outOfRange: {
                 color: isDarkMode.value ? '#a0a0a0' : '#8f8f8f'
@@ -231,7 +232,7 @@ const chartOptions = computed<object>(() => {
             bottom: 10,
             cellSize: ['auto', 20],
             itemStyle: {
-                color: isDarkMode.value ? '#141e35' : '#ffffff',
+                color: isDarkMode.value ? '#342e28' : '#ffffff',
                 borderColor: isDarkMode.value ? '#4f4f4f' : '#e1e6f2'
             },
             splitLine: {

@@ -90,7 +90,7 @@
 
                                 <router-link class="d-inline-flex align-center" to="/transaction/list?pageType=0&dateType=7"
                                              v-if="showAddTransactionButtonInDesktopNavbar">
-                                    <v-btn class="add-transaction-button ms-2" color="primary" density="comfortable" variant="flat"
+                                    <v-btn class="add-transaction-button ms-2" color="#b85631" density="comfortable" variant="flat"
                                            :aria-label="tt('Add Transaction')" :icon="true"
                                            @click="showAddDialogInTransactionListPage">
                                         <v-icon :icon="mdiPlus" size="22" />

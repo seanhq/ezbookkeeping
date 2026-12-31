@@ -1,5 +1,6 @@
 <template>
     <v-card class="monthly-expense-widget h-100" :class="{ disabled: loading }">
+        <meadow-scene />
         <template #title>
             <div class="d-flex align-center">
                 <div class="d-flex align-baseline">
@@ -7,7 +8,7 @@
                     <span class="mx-1 text-title-large monthly-expense-widget__label">·</span>
                     <span class="monthly-expense-widget__label font-weight-bold text-title-small">{{ tt('Net Income') }}</span>
                 </div>
-                <v-btn class="ms-2" density="compact" color="white" variant="text"
+                <v-btn class="ms-2" density="compact" color="inherit" variant="text"
                        :aria-label="tt('Refresh')" :icon="true" :loading="loading" @click="emit('refresh')">
                     <template #loader>
                         <v-progress-circular indeterminate size="20" />
@@ -15,7 +16,7 @@
                     <v-icon :icon="mdiRefresh" size="24" />
                     <v-tooltip activator="parent">{{ tt('Refresh') }}</v-tooltip>
                 </v-btn>
-                <v-btn class="ms-auto" density="compact" color="white" variant="tonal" :to="currentDetailsUrl"
+                <v-btn class="ms-auto" density="compact" color="inherit" variant="tonal" :to="currentDetailsUrl"
                        :aria-label="tt('View Details')" :icon="mdiArrowRight" />
             </div>
         </template>
@@ -27,7 +28,7 @@
                         <span v-if="!loading || (transactionOverview && transactionOverview.thisMonth && transactionOverview.thisMonth.valid)">{{ currentDisplayNetIncomeAmount || '-' }}</span>
                         <v-skeleton-loader class="d-inline-block skeleton-no-margin mt-3 pb-1" width="120px" type="text" :loading="true" v-else-if="loading && (!transactionOverview || !transactionOverview.thisMonth || !transactionOverview.thisMonth.valid)"></v-skeleton-loader>
                     </span>
-                    <v-btn class="ms-1" density="compact" color="white" variant="text"
+                    <v-btn class="ms-1" density="compact" color="inherit" variant="text"
                            :aria-label="showAmountInHomePage ? tt('Hide Amount') : tt('Show Amount')"
                            :icon="true" @click="showAmountInHomePage = !showAmountInHomePage">
                         <v-icon :icon="showAmountInHomePage ? mdiEyeOffOutline : mdiEyeOutline" size="20" />
@@ -44,6 +45,7 @@
 </template>
 
 <script setup lang="ts">
+import MeadowScene from '@/components/common/MeadowScene.vue';
 import { useI18n } from '@/locales/helpers.ts';
 import { usePeriodStatisticsWidgetBase } from '@/views/base/overview/PeriodStatisticsWidgetBase.ts';
 

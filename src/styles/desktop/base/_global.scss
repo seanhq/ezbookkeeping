@@ -60,3 +60,7 @@ code {
     color: rgb(var(--v-code-color));
     font-size: 0.875em;
 }
+
+body, button, input, select, textarea, .v-application {
+    font-family: "Nunito Variable", "LXGW WenKai Screen", sans-serif;
+}

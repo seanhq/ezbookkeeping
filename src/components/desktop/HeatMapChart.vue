@@ -159,6 +159,7 @@ const yAxisWidth = computed<number>(() => {
 
 const chartOptions = computed<object>(() => {
     return {
+        textStyle: { fontFamily: '"Nunito Variable", "LXGW WenKai Screen", sans-serif' },
         tooltip: {
             backgroundColor: isDarkMode.value ? '#333' : '#fff',
             borderColor: isDarkMode.value ? '#333' : '#fff',
@@ -192,7 +193,7 @@ const chartOptions = computed<object>(() => {
                 max: heatMapData.value.maxValue.toDoubleNumber(),
                 calculable: true,
                 inRange: {
-                    color: isDarkMode.value ? [ '#26324c', '#81efdf' ] : [ '#e8f3fb', '#176bb8' ]
+                    color: isDarkMode.value ? [ '#4e4237', '#f2c07d' ] : [ '#f5ead4', '#5d7041' ]
                 },
                 textStyle: {
                     color: isDarkMode.value ? '#888' : '#666'

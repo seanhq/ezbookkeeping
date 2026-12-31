@@ -156,6 +156,7 @@ const chartOptions = computed<object>(() => {
     const amountGap = maxAmount.subtract(minAmount);
 
     return {
+        textStyle: { fontFamily: '"Nunito Variable", "LXGW WenKai Screen", sans-serif' },
         tooltip: {
             trigger: 'axis',
             axisPointer: props.chartType === TrendChartType.Area.type ? {

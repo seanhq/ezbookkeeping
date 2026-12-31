@@ -1,5 +1,6 @@
 <template>
-    <f7-card class="home-summary-card no-margin-top margin-bottom" :class="{ 'skeleton-text': loading, 'mountain-sky': useDefaultBackground }" :style="cardStyle">
+    <f7-card class="home-summary-card no-margin-top margin-bottom" :class="{ 'skeleton-text': loading, 'meadow-card': useDefaultBackground }" :style="cardStyle">
+        <meadow-scene v-if="useDefaultBackground" />
         <f7-card-header class="display-block" :style="cardHeaderStyle">
             <div class="home-summary-title">
                 <span>{{ displayDateRange?.thisMonth?.displayTime }} · {{ tt('Net Income') }}</span>
@@ -18,6 +19,7 @@
 </template>
 
 <script setup lang="ts">
+import MeadowScene from '@/components/common/MeadowScene.vue';
 import { computed } from 'vue';
 
 import { useI18n } from '@/locales/helpers.ts';
@@ -49,17 +51,17 @@ const backgroundColor = computed<ColorValue>(() => isDarkMode.value ?
     props.lightBackgroundColor ?? DEFAULT_MOBILE_OVERVIEW_WIDGET_LIGHT_BACKGROUND_COLOR);
 const useDefaultBackground = computed(() => backgroundColor.value === (isDarkMode.value ?
     DEFAULT_MOBILE_OVERVIEW_WIDGET_DARK_BACKGROUND_COLOR : DEFAULT_MOBILE_OVERVIEW_WIDGET_LIGHT_BACKGROUND_COLOR));
-const foregroundColor = computed<ColorValue>(() => useDefaultBackground.value ? 'ffffff' : getContrastTextColor(backgroundColor.value));
-const iconColor = computed<ColorValue>(() => useDefaultBackground.value ? 'ffffff' : getContrastIconColor(backgroundColor.value));
+const foregroundColor = computed(() => useDefaultBackground.value ? 'var(--meadow-ink)' : getDisplayColor(getContrastTextColor(backgroundColor.value)));
+const iconColor = computed(() => useDefaultBackground.value ? 'var(--meadow-ink)' : getDisplayColor(getContrastIconColor(backgroundColor.value)));
 
 const cardStyle = computed<Record<string, string>>(() => ({
     'background-color': getDisplayColor(backgroundColor.value),
-    'color': getDisplayColor(foregroundColor.value)
+    'color': foregroundColor.value
 }));
 
 const cardHeaderStyle = computed<Record<string, string>>(() => {
     const finalStyle: Record<string, string> = {
-        color: getDisplayColor(foregroundColor.value)
+        color: foregroundColor.value
     };
 
     if (props.height === 1) {
@@ -67,14 +69,14 @@ const cardHeaderStyle = computed<Record<string, string>>(() => {
     } else if (props.height === 2) {
         finalStyle['padding-top'] = '38px';
     } else {
-        finalStyle['padding-top'] = '64px';
+        finalStyle['padding-top'] = '42px';
     }
 
     return finalStyle;
 });
 
 const iconStyle = computed<Record<string, string>>(() => ({
-    color: getDisplayColor(iconColor.value),
+    color: iconColor.value,
     opacity: '1'
 }));
 
@@ -89,13 +91,17 @@ const {
 </script>
 
 <style>
-.home-summary-card.mountain-sky {
-    background-image: linear-gradient(90deg, #091630b8, transparent 90%),
-                      linear-gradient(transparent 22%, #0d1939 98%),
-                      url('../../../../styles/mountain-sky.svg');
-    background-size: cover;
-    background-position: center;
-    background-color: #111b46 !important;
+.home-summary-card.meadow-card {
+    --meadow-ink: #4f321e;
+    isolation: isolate;
+    position: relative;
+    overflow: hidden;
+    background-color: #ffedc5 !important;
+}
+
+.dark .home-summary-card.meadow-card {
+    --meadow-ink: #fff3d9;
+    background-color: #241e26 !important;
 }
 
 .home-summary-card .card-header {

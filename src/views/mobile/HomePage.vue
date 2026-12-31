@@ -359,16 +359,16 @@ init();
 
 <style>
 .overview-page {
-    --f7-page-bg-color: #edf5fb;
-    --overview-accent: #1268aa;
-    --overview-surface: #fff;
-    --overview-text: #142944;
-    --overview-muted: #556b84;
-    --overview-shadow: 0 6px 24px #24467410, 0 0 0 1px #5585aa0c;
-    --overview-bar: #ffffffed;
-    --overview-plus: linear-gradient(140deg, #196dc1, #0658a2);
+    --f7-page-bg-color: #f6efde;
+    --overview-accent: #637948;
+    --overview-surface: #fffdf5;
+    --overview-text: #4d3926;
+    --overview-muted: #775b46;
+    --overview-shadow: 0 6px 24px #87552015, 0 0 0 1px #a9814522;
+    --overview-bar: #fffaf0f5;
+    --overview-plus: #b85631;
     --overview-plus-text: #fff;
-    --overview-glow: #c6eaf9;
+    --overview-glow: #ffe4b0;
     --f7-list-strong-bg-color: var(--overview-surface);
     --f7-card-bg-color: var(--overview-surface);
     --f7-list-item-footer-text-color: var(--overview-muted);
@@ -378,16 +378,16 @@ init();
 }
 
 .dark .overview-page {
-    --f7-page-bg-color: #090f20;
-    --overview-accent: #81efdf;
-    --overview-surface: #151f36;
-    --overview-text: #f4f7ff;
-    --overview-muted: #a5b6d2;
+    --f7-page-bg-color: #241f1c;
+    --overview-accent: #f2c07d;
+    --overview-surface: #342e28;
+    --overview-text: #fff3d9;
+    --overview-muted: #e2c7aa;
     --overview-shadow: 0 0 0 1px #ffffff12, 0 8px 24px #04091a33;
-    --overview-bar: #202e4af5;
-    --overview-plus: linear-gradient(135deg, #a3f8df, #62ded9);
-    --overview-plus-text: #10284a;
-    --overview-glow: #1d294a;
+    --overview-bar: #463a30f5;
+    --overview-plus: #f2c07d;
+    --overview-plus-text: #432717;
+    --overview-glow: #60412d;
 }
 
 .overview-page .mobile-overview-dashboard-item > .list.inset > ul,
@@ -518,7 +518,7 @@ init();
     border-radius: 15px;
     color: var(--overview-plus-text);
     background: var(--overview-plus);
-    box-shadow: 0 3px 9px rgba(68, 83, 205, 0.28);
+    box-shadow: 0 3px 9px rgba(174, 95, 44, 0.28);
 }
 
 .tabbar.main-tabbar .link:active .add-transaction-icon {

@@ -241,17 +241,13 @@
     container-type: inline-size;
     display: flex;
     flex-direction: column;
-    color: white;
-    background:
-        linear-gradient(90deg, #101d47 0%, rgba(16, 29, 71, 0.82) 35%, transparent 85%),
-        linear-gradient(transparent 32%, #111b46 98%),
-        url('../../mountain-sky.svg') right center / cover no-repeat #111b46;
+    isolation: isolate;
+    color: #4f321e;
+    background: #ffedc5;
 
-    &:dir(rtl) {
-        background-position: left center;
-        background-image: linear-gradient(270deg, #101d47, transparent 95%),
-                          linear-gradient(transparent 32%, #111b46 98%),
-                          url('../../mountain-sky.svg');
+    &.v-theme--dark {
+        color: #fff3d9;
+        background: #241e26;
     }
 
     > .v-card-text {
@@ -276,7 +272,7 @@
     }
 
     .monthly-expense-widget__label {
-        color: #dce6ff;
+        color: inherit;
     }
 
     .monthly-expense-widget__split {
@@ -289,7 +285,7 @@
 
         small {
             display: block;
-            color: #dce6ff;
+            color: inherit;
             margin-bottom: 4px;
         }
     }

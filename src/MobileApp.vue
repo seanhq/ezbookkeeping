@@ -47,7 +47,7 @@ const f7params = ref<Framework7Parameters>({
     name: 'ezBookkeeping',
     theme: 'ios',
     colors: {
-        primary: '#176bb8'
+        primary: '#5d7041'
     },
     routes: routes,
     darkMode: (() => {
@@ -124,15 +124,15 @@ function setThemeColorMeta(darkMode: boolean | undefined): void {
 
     if (darkMode) {
         if (hasBackdrop.value) {
-            document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#050913');
+            document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#17130f');
         } else {
-            document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#090f20');
+            document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#241f1c');
         }
     } else {
         if (hasBackdrop.value) {
-            document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#8e9397');
+            document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#948f85');
         } else {
-            document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#edf5fb');
+            document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#f6efde');
         }
     }
 }

@@ -110,8 +110,8 @@ export default defineConfig(() => {
         name: 'ezBookkeeping',
         short_name: 'ezBookkeeping',
         description: 'An open source, powerful, self-hosted personal finance app that is easy to use.',
-        theme_color: '#C67E48',
-        background_color: '#F6F7F8',
+        theme_color: '#b85631',
+        background_color: '#f6efde',
         start_url: './',
         scope: './',
         display: 'standalone',
@@ -208,6 +208,7 @@ export default defineConfig(() => {
                         'fonts/*.ttf',
                         'fonts/*.svg',
                         'fonts/*.woff',
+                        'fonts/lxgwwenkaigbscreen-*.woff2',
                         'css/*.css',
                         'js/*.js'
                     ],

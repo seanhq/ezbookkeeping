@@ -19,14 +19,18 @@ input[type=number] {
 @media (display-mode: fullscreen), (display-mode: standalone) {
     html:root, html:root body {
         color-scheme: light;
-        background-color: #edf5fb;
+        background-color: #f6efde;
     }
     html:root.dark, html:root.dark body {
         color-scheme: dark;
-        background-color: #090f20;
+        background-color: #241f1c;
     }
     html:root .toolbar.toolbar-bottom {
         --f7-toolbar-bg-color: var(--f7-page-bg-color);
         background-color: var(--f7-page-bg-color);
     }
+}
+
+body, button, input, select, textarea, .v-application {
+    font-family: "Nunito Variable", "LXGW WenKai Screen", sans-serif;
 }
