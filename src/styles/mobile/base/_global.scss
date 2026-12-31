@@ -19,11 +19,11 @@ input[type=number] {
 @media (display-mode: fullscreen), (display-mode: standalone) {
     html:root, html:root body {
         color-scheme: light;
-        background-color: #f6f6f8;
+        background-color: #edf5fb;
     }
     html:root.dark, html:root.dark body {
         color-scheme: dark;
-        background-color: #121212;
+        background-color: #090f20;
     }
     html:root .toolbar.toolbar-bottom {
         --f7-toolbar-bg-color: var(--f7-page-bg-color);

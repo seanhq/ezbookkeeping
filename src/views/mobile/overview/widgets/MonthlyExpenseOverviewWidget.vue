@@ -1,34 +1,18 @@
 <template>
     <f7-card class="home-summary-card no-margin-top margin-bottom" :class="{ 'skeleton-text': loading, 'mountain-sky': useDefaultBackground }" :style="cardStyle">
         <f7-card-header class="display-block" :style="cardHeaderStyle">
-            <p class="no-margin">
-                <span class="card-header-content" v-if="loading">
-                    <span class="home-summary-month">Month</span>
-                    <span>·</span>
-                    <small>Expense</small>
-                </span>
-                <span class="card-header-content" v-else>
-                    <span class="home-summary-month">{{ displayDateRange?.thisMonth?.displayTime }}</span>
-                    <span>·</span>
-                    <small>{{ tt('Expense') }}</small>
-                </span>
-            </p>
-            <p class="no-margin">
-                <span class="month-expense" v-if="loading">0.00 USD</span>
-                <span class="month-expense" v-else>{{ transactionOverview?.thisMonth ? getDisplayExpenseAmount(transactionOverview.thisMonth) : '-' }}</span>
-                <f7-link class="display-inline-flex margin-inline-start-half" :style="iconStyle"
-                         :aria-label="showAmountInHomePage ? tt('Hide Amount') : tt('Show Amount')"
+            <div class="home-summary-title">
+                <span>{{ displayDateRange?.thisMonth?.displayTime }} · {{ tt('Net Income') }}</span>
+                <f7-link :style="iconStyle" :aria-label="showAmountInHomePage ? tt('Hide Amount') : tt('Show Amount')"
                          @click="showAmountInHomePage = !showAmountInHomePage">
                     <f7-icon class="ebk-hide-icon" :f7="showAmountInHomePage ? 'eye_slash_fill' : 'eye_fill'"></f7-icon>
                 </f7-link>
-            </p>
-            <p class="no-margin">
-                <small class="home-summary-misc" v-if="loading">Monthly income 0.00 USD</small>
-                <small class="home-summary-misc" v-else>
-                    <span>{{ tt('Monthly income') }}</span>
-                    <span>{{ transactionOverview?.thisMonth ? getDisplayIncomeAmount(transactionOverview.thisMonth) : '-' }}</span>
-                </small>
-            </p>
+            </div>
+            <div class="month-balance">{{ loading ? '0.00' : currentDisplayNetIncomeAmount || '-' }}</div>
+            <div class="home-summary-split">
+                <div><small>↙ {{ tt('Income') }}</small><strong>{{ loading ? '0.00' : currentDisplayIncomeAmount || '-' }}</strong></div>
+                <div><small>↗ {{ tt('Expense') }}</small><strong>{{ loading ? '0.00' : currentDisplayExpenseAmount || '-' }}</strong></div>
+            </div>
         </f7-card-header>
     </f7-card>
 </template>
@@ -41,6 +25,7 @@ import { usePeriodStatisticsWidgetBase } from '@/views/base/overview/PeriodStati
 
 import { useEnvironmentsStore } from '@/stores/environment.ts';
 
+import { DateRange } from '@/core/datetime.ts';
 import type { ColorValue } from '@/core/color.ts';
 import {
     DEFAULT_MOBILE_OVERVIEW_WIDGET_LIGHT_BACKGROUND_COLOR,
@@ -80,9 +65,9 @@ const cardHeaderStyle = computed<Record<string, string>>(() => {
     if (props.height === 1) {
         finalStyle['padding-top'] = '10px';
     } else if (props.height === 2) {
-        finalStyle['padding-top'] = '60px';
+        finalStyle['padding-top'] = '38px';
     } else {
-        finalStyle['padding-top'] = '120px';
+        finalStyle['padding-top'] = '64px';
     }
 
     return finalStyle;
@@ -97,16 +82,16 @@ const { tt } = useI18n();
 const {
     showAmountInHomePage,
     displayDateRange,
-    transactionOverview,
-    getDisplayIncomeAmount,
-    getDisplayExpenseAmount
-} = usePeriodStatisticsWidgetBase({});
+    currentDisplayIncomeAmount,
+    currentDisplayExpenseAmount,
+    currentDisplayNetIncomeAmount
+} = usePeriodStatisticsWidgetBase({ dateType: DateRange.ThisMonth.type });
 </script>
 
 <style>
 .home-summary-card.mountain-sky {
-    background-image: linear-gradient(90deg, #101d47 0%, transparent 85%),
-                      linear-gradient(transparent 28%, #111b46 85%),
+    background-image: linear-gradient(90deg, #091630b8, transparent 90%),
+                      linear-gradient(transparent 22%, #0d1939 98%),
                       url('../../../../styles/mountain-sky.svg');
     background-size: cover;
     background-position: center;
@@ -119,22 +104,36 @@ const {
     padding-bottom: 18px;
 }
 
-.home-summary-card .home-summary-month {
-    font-size: 1.1em;
+.home-summary-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.9em;
 }
 
-.home-summary-card .month-expense {
-    font-size: clamp(26px, 8vw, 36px);
-    line-height: 1.5;
+.home-summary-title .link {
+    min-width: 34px;
+    min-height: 34px;
+}
+
+.home-summary-card .month-balance {
+    font-size: clamp(26px, 9vw, 40px);
+    line-height: 1.25;
     font-weight: 700;
-    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.025em;
 }
 
-.home-summary-card .home-summary-misc {
-    font-size: 0.85em;
+.home-summary-split {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+    font-size: 0.92em;
 }
 
-.home-summary-misc > span:first-child {
-    margin-inline-end: 6px;
+.home-summary-split small {
+    display: block;
+    opacity: 0.84;
+    margin-bottom: 4px;
 }
 </style>

@@ -345,8 +345,8 @@ const vuetify = createVuetify({
             light: {
                 dark: false,
                 colors: {
-                    'primary': '#4559d4',
-                    'primary-darken-1': '#3445b1',
+                    'primary': '#176bb8',
+                    'primary-darken-1': '#155396',
                     'on-primary': '#ffffff',
                     'secondary': '#8c8c8c',
                     'secondary-darken-1': '#595754',
@@ -364,7 +364,7 @@ const vuetify = createVuetify({
                     'error-darken-1': '#e1342b',
                     'on-error': '#ffffff',
                     'teal': '#009688',
-                    'background': '#f2f5fb',
+                    'background': '#edf5fb',
                     'on-background': '#202b48',
                     'surface': '#fff',
                     'on-surface': '#202b48',
@@ -416,8 +416,8 @@ const vuetify = createVuetify({
             dark: {
                 dark: true,
                 colors: {
-                    'primary': '#a2b3ff',
-                    'primary-darken-1': '#8499fa',
+                    'primary': '#81efdf',
+                    'primary-darken-1': '#62cdbc',
                     'on-primary': '#121c40',
                     'secondary': '#9d9b99',
                     'secondary-darken-1': '#3e3d3c',
@@ -435,9 +435,9 @@ const vuetify = createVuetify({
                     'error-darken-1': '#e1342b',
                     'on-error': '#ffffff',
                     'teal': '#009688',
-                    'background': '#101420',
+                    'background': '#090f20',
                     'on-background': '#edf2ff',
-                    'surface': '#1b2235',
+                    'surface': '#141e35',
                     'on-surface': '#edf2ff',
                     'notification-background': '#2e2e2e',
                     'on-notification-background': '#fff',

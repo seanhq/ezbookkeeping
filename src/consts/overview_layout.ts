@@ -672,10 +672,19 @@ export const DEFAULT_DESKTOP_OVERVIEW_LAYOUT: DesktopOverviewLayout = {
             settings: {}
         },
         {
+            id: 'default-recent-transactions',
+            type: OverviewWidgetType.RecentTransactions,
+            x: 5,
+            y: 3,
+            w: 7,
+            h: 3,
+            settings: { itemCount: 3 }
+        },
+        {
             id: 'default-asset-summary',
             type: OverviewWidgetType.AssetSummary,
-            x: 4,
-            y: 0,
+            x: 0,
+            y: 6,
             w: 8,
             h: 3,
             settings: {}
@@ -684,7 +693,7 @@ export const DEFAULT_DESKTOP_OVERVIEW_LAYOUT: DesktopOverviewLayout = {
             id: 'default-transaction-calendar-heatmap',
             type: OverviewWidgetType.TransactionCalendarHeatmap,
             x: 0,
-            y: 3,
+            y: 9,
             w: 8,
             h: 3,
             settings: {
@@ -696,7 +705,7 @@ export const DEFAULT_DESKTOP_OVERVIEW_LAYOUT: DesktopOverviewLayout = {
             id: 'default-transaction-calendar',
             type: OverviewWidgetType.TransactionCalendar,
             x: 8,
-            y: 3,
+            y: 6,
             w: 4,
             h: 6,
             settings: {
@@ -713,8 +722,8 @@ export const DEFAULT_DESKTOP_OVERVIEW_LAYOUT: DesktopOverviewLayout = {
             id: 'default-expense-category-ranking',
             type: OverviewWidgetType.ExpenseCategoryRanking,
             x: 0,
-            y: 6,
-            w: 4,
+            y: 3,
+            w: 5,
             h: 3,
             settings: {
                 dateRange: DateRange.ThisMonth.type,
@@ -726,8 +735,8 @@ export const DEFAULT_DESKTOP_OVERVIEW_LAYOUT: DesktopOverviewLayout = {
             id: 'default-expense-trend',
             type: OverviewWidgetType.IncomeExpenseTrend,
             x: 4,
-            y: 6,
-            w: 4,
+            y: 0,
+            w: 8,
             h: 3,
             settings: {
                 chartType: TrendChartType.Area.type,
@@ -736,7 +745,7 @@ export const DEFAULT_DESKTOP_OVERVIEW_LAYOUT: DesktopOverviewLayout = {
                 ],
                 months: 12,
                 smoothCurve: true,
-                showXAxisLabels: false,
+                showXAxisLabels: true,
                 showLegend: false
             }
         },
@@ -744,7 +753,7 @@ export const DEFAULT_DESKTOP_OVERVIEW_LAYOUT: DesktopOverviewLayout = {
             id: 'default-today-income-expense',
             type: OverviewWidgetType.PeriodIncomeExpense,
             x: 0,
-            y: 9,
+            y: 12,
             w: 3,
             h: 3,
             settings: {
@@ -755,7 +764,7 @@ export const DEFAULT_DESKTOP_OVERVIEW_LAYOUT: DesktopOverviewLayout = {
             id: 'default-week-income-expense',
             type: OverviewWidgetType.PeriodIncomeExpense,
             x: 3,
-            y: 9,
+            y: 12,
             w: 3,
             h: 3,
             settings: {
@@ -766,7 +775,7 @@ export const DEFAULT_DESKTOP_OVERVIEW_LAYOUT: DesktopOverviewLayout = {
             id: 'default-month-income-expense',
             type: OverviewWidgetType.PeriodIncomeExpense,
             x: 6,
-            y: 9,
+            y: 12,
             w: 3,
             h: 3,
             settings: {
@@ -777,7 +786,7 @@ export const DEFAULT_DESKTOP_OVERVIEW_LAYOUT: DesktopOverviewLayout = {
             id: 'default-year-income-expense',
             type: OverviewWidgetType.PeriodIncomeExpense,
             x: 9,
-            y: 9,
+            y: 12,
             w: 3,
             h: 3,
             settings: {
@@ -1069,6 +1078,13 @@ export const MOBILE_OVERVIEW_WIDGET_DEFINITIONS: PartialRecord<OverviewWidgetTyp
             OverviewWidgetDataRequirement.TransactionCategoryStatistics
         ]
     },
+    [OverviewWidgetType.IncomeExpenseTrend]: {
+        type: OverviewWidgetType.IncomeExpenseTrend,
+        name: 'Expense Trends',
+        supportsSettings: [WIDGET_TITLE_SETTING],
+        defaultSettings: {},
+        dataRequirements: [OverviewWidgetDataRequirement.CurrentMonthTransactions]
+    },
     [OverviewWidgetType.RecentTransactions]: {
         type: OverviewWidgetType.RecentTransactions,
         name: 'Recent Transactions',
@@ -1242,6 +1258,16 @@ export const DEFAULT_MOBILE_OVERVIEW_LAYOUT: MobileOverviewLayout = {
             settings: {
                 height: 3
             }
+        },
+        {
+            id: 'default-expense-trend',
+            type: OverviewWidgetType.IncomeExpenseTrend,
+            settings: {}
+        },
+        {
+            id: 'default-recent-transactions',
+            type: OverviewWidgetType.RecentTransactions,
+            settings: { showTitle: true, itemCount: 3 }
         },
         {
             id: 'default-period-income-expense',

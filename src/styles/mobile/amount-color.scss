@@ -7,6 +7,13 @@
     --ebk-amount-color-white: 250, 240, 237;
 }
 
+:root.dark {
+    --ebk-amount-color-green: 96, 225, 207;
+    --ebk-amount-color-red: 255, 139, 145;
+    --ebk-amount-color-yellow: 255, 205, 115;
+    --ebk-amount-color-blue: 144, 184, 255;
+}
+
 :root.expense-amount-color-green {
     --ebk-amount-color-expense: var(--ebk-amount-color-green);
 

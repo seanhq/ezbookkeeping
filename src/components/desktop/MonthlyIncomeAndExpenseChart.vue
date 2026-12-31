@@ -96,6 +96,20 @@ const hasAnyData = computed<boolean>(() => {
     return false;
 });
 
+function areaFill(color: string) {
+    if (props.chartType !== TrendChartType.Area.type) {
+        return undefined;
+    }
+
+    return {
+        opacity: 0.42,
+        color: {
+            type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+            colorStops: [{ offset: 0, color }, { offset: 1, color: 'transparent' }]
+        }
+    };
+}
+
 const chartOptions = computed<object>(() => {
     const monthNames: string[] = [];
     const incomeAmounts: number[] = []; // only used for echarts rendering, the actual value is in props.data
@@ -238,6 +252,8 @@ const chartOptions = computed<object>(() => {
                 },
                 axisLabel: {
                     show: !props.hideXAxisLabels,
+                    color: props.isDarkMode ? '#afbedb' : '#546882',
+                    hideOverlap: true,
                     padding: [ (props.chartType === TrendChartType.Column.type && showIncomeAndExpense.value ? 10 : 0), 0, 0, 0 ]
                 }
             }
@@ -296,7 +312,7 @@ const chartOptions = computed<object>(() => {
                 name: tt('Income'),
                 yAxisIndex: 0,
                 stack: props.chartType === TrendChartType.Column.type && showIncomeAndExpense.value ? 'Total' : undefined,
-                areaStyle: props.chartType === TrendChartType.Area.type ? {} : undefined,
+                areaStyle: areaFill(expenseIncomeAmountColor.incomeAmountColor),
                 smooth: props.smoothCurve,
                 showSymbol: false,
                 itemStyle: {
@@ -318,7 +334,7 @@ const chartOptions = computed<object>(() => {
                 name: tt('Expense'),
                 yAxisIndex: props.chartType === TrendChartType.Column.type && showIncomeAndExpense.value ? 1 : 0,
                 stack: props.chartType === TrendChartType.Column.type && showIncomeAndExpense.value ? 'Total' : undefined,
-                areaStyle: props.chartType === TrendChartType.Area.type ? {} : undefined,
+                areaStyle: areaFill(expenseIncomeAmountColor.expenseAmountColor),
                 smooth: props.smoothCurve,
                 showSymbol: false,
                 itemStyle: {

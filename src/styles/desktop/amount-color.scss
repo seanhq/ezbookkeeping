@@ -5,6 +5,13 @@
     --ebk-amount-color-blue: 56, 115, 191;
 }
 
+.v-theme--dark {
+    --ebk-amount-color-green: 96, 225, 207;
+    --ebk-amount-color-red: 255, 139, 145;
+    --ebk-amount-color-yellow: 255, 205, 115;
+    --ebk-amount-color-blue: 144, 184, 255;
+}
+
 :root.expense-amount-color-green {
     .v-theme--light,
     .v-theme--dark {

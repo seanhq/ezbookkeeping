@@ -9,7 +9,7 @@
     --ebk-icon-font-size: 28px;
     --ebk-icon-default-color: #000;
 
-    --ebk-primary-color: 69, 89, 212;
+    --ebk-primary-color: 23, 107, 184;
     --ebk-sidebar-width: 16rem;
     --ebk-navbar-height: 4rem;
     --ebk-page-gutter: clamp(0.875rem, 0.6vw, 0.6rem);
@@ -43,14 +43,14 @@
 }
 
 .v-theme--dark {
-    --ebk-primary-color: 162, 179, 255;
+    --ebk-primary-color: 129, 239, 223;
     --v-expand-panel-title-bg: rgba(var(--v-theme-on-surface), 0.04);
     --v-expand-panel-disabled-title-bg: rgba(var(--v-theme-on-surface), 0.02);
     --v-card-title-bg: rgba(var(--v-theme-on-surface), 0.04);
 
     --ebk-icon-default-color: #fff;
 
-    --ebk-surface: 27, 34, 53;
+    --ebk-surface: 20, 30, 53;
     --ebk-surface-muted: 32, 41, 63;
     --ebk-surface-raised: 38, 48, 73;
     --ebk-auth-background: 32, 33, 34;

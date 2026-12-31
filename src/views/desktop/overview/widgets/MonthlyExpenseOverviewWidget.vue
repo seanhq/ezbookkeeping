@@ -1,11 +1,11 @@
 <template>
     <v-card class="monthly-expense-widget h-100" :class="{ disabled: loading }">
         <template #title>
-            <div class="d-flex align-end">
+            <div class="d-flex align-center">
                 <div class="d-flex align-baseline">
-                    <span class="text-headline-small font-weight-bold">{{ displayDateRange?.thisMonth?.displayTime }}</span>
+                    <span class="text-title-medium font-weight-bold">{{ displayDateRange?.thisMonth?.displayTime }}</span>
                     <span class="mx-1 text-title-large monthly-expense-widget__label">·</span>
-                    <span class="monthly-expense-widget__label font-weight-bold text-title-small">{{ tt('Expense') }}</span>
+                    <span class="monthly-expense-widget__label font-weight-bold text-title-small">{{ tt('Net Income') }}</span>
                 </div>
                 <v-btn class="ms-2" density="compact" color="white" variant="text"
                        :aria-label="tt('Refresh')" :icon="true" :loading="loading" @click="emit('refresh')">
@@ -15,6 +15,8 @@
                     <v-icon :icon="mdiRefresh" size="24" />
                     <v-tooltip activator="parent">{{ tt('Refresh') }}</v-tooltip>
                 </v-btn>
+                <v-btn class="ms-auto" density="compact" color="white" variant="tonal" :to="currentDetailsUrl"
+                       :aria-label="tt('View Details')" :icon="mdiArrowRight" />
             </div>
         </template>
 
@@ -22,7 +24,7 @@
             <div class="monthly-expense-widget__content">
                 <div class="mt-2 d-flex align-center">
                     <span class="text-headline-small monthly-expense-widget__amount font-weight-bold">
-                        <span v-if="!loading || (transactionOverview && transactionOverview.thisMonth && transactionOverview.thisMonth.valid)">{{ transactionOverview && transactionOverview.thisMonth ? getDisplayExpenseAmount(transactionOverview.thisMonth) : '-' }}</span>
+                        <span v-if="!loading || (transactionOverview && transactionOverview.thisMonth && transactionOverview.thisMonth.valid)">{{ currentDisplayNetIncomeAmount || '-' }}</span>
                         <v-skeleton-loader class="d-inline-block skeleton-no-margin mt-3 pb-1" width="120px" type="text" :loading="true" v-else-if="loading && (!transactionOverview || !transactionOverview.thisMonth || !transactionOverview.thisMonth.valid)"></v-skeleton-loader>
                     </span>
                     <v-btn class="ms-1" density="compact" color="white" variant="text"
@@ -32,14 +34,10 @@
                     </v-btn>
                 </div>
 
-                <div class="monthly-expense-widget__income mt-2">
-                    <span class="monthly-expense-widget__income-dot"></span>
-                    <span class="monthly-expense-widget__label text-truncate">{{ tt('Monthly income') }}</span>
-                    <span class="font-weight-bold text-body-medium text-truncate" v-if="!loading || (transactionOverview && transactionOverview.thisMonth && transactionOverview.thisMonth.valid)">{{ transactionOverview && transactionOverview.thisMonth ? getDisplayIncomeAmount(transactionOverview.thisMonth) : '-' }}</span>
-                    <v-skeleton-loader class="d-inline-block skeleton-no-margin mt-1 pb-1" width="100px" type="text" :loading="true" v-else-if="loading && (!transactionOverview || !transactionOverview.thisMonth || !transactionOverview.thisMonth.valid)"></v-skeleton-loader>
+                <div class="monthly-expense-widget__split mt-3">
+                    <div><small>↙ {{ tt('Income') }}</small><strong>{{ currentDisplayIncomeAmount || '-' }}</strong></div>
+                    <div><small>↗ {{ tt('Expense') }}</small><strong>{{ currentDisplayExpenseAmount || '-' }}</strong></div>
                 </div>
-
-                <v-btn class="monthly-expense-widget__details mt-4" color="white" variant="tonal" :to="currentDetailsUrl">{{ tt('View Details') }}</v-btn>
             </div>
         </v-card-text>
     </v-card>
@@ -52,6 +50,7 @@ import { usePeriodStatisticsWidgetBase } from '@/views/base/overview/PeriodStati
 import { DateRange } from '@/core/datetime.ts';
 
 import {
+    mdiArrowRight,
     mdiRefresh,
     mdiEyeOutline,
     mdiEyeOffOutline
@@ -72,8 +71,9 @@ const {
     displayDateRange,
     transactionOverview,
     currentDetailsUrl,
-    getDisplayIncomeAmount,
-    getDisplayExpenseAmount
+    currentDisplayNetIncomeAmount,
+    currentDisplayIncomeAmount,
+    currentDisplayExpenseAmount
 } = usePeriodStatisticsWidgetBase({
     dateType: DateRange.ThisMonth.type
 });

@@ -359,17 +359,87 @@ init();
 
 <style>
 .overview-page {
-    --f7-page-bg-color: #f2f5fb;
-    --overview-shadow: 0 6px 20px rgba(29, 52, 99, 0.07);
+    --f7-page-bg-color: #edf5fb;
+    --overview-accent: #1268aa;
+    --overview-surface: #fff;
+    --overview-text: #142944;
+    --overview-muted: #556b84;
+    --overview-shadow: 0 6px 24px #24467410, 0 0 0 1px #5585aa0c;
+    --overview-bar: #ffffffed;
+    --overview-plus: linear-gradient(140deg, #196dc1, #0658a2);
+    --overview-plus-text: #fff;
+    --overview-glow: #c6eaf9;
+    --f7-list-strong-bg-color: var(--overview-surface);
+    --f7-card-bg-color: var(--overview-surface);
+    --f7-list-item-footer-text-color: var(--overview-muted);
+    --f7-list-item-border-color: color-mix(in srgb, var(--overview-muted) 15%, transparent);
+    color: var(--overview-text);
+    background: radial-gradient(ellipse at 10% 0, var(--overview-glow), transparent 28rem), var(--f7-page-bg-color);
 }
 
 .dark .overview-page {
-    --f7-page-bg-color: #101420;
-    --overview-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+    --f7-page-bg-color: #090f20;
+    --overview-accent: #81efdf;
+    --overview-surface: #151f36;
+    --overview-text: #f4f7ff;
+    --overview-muted: #a5b6d2;
+    --overview-shadow: 0 0 0 1px #ffffff12, 0 8px 24px #04091a33;
+    --overview-bar: #202e4af5;
+    --overview-plus: linear-gradient(135deg, #a3f8df, #62ded9);
+    --overview-plus-text: #10284a;
+    --overview-glow: #1d294a;
+}
+
+.overview-page .mobile-overview-dashboard-item > .list.inset > ul,
+.overview-page .mobile-overview-dashboard-item > .list.inset .list-group-title {
+    color: var(--overview-text);
+    background: var(--overview-surface);
+}
+
+.overview-page .list-group-title small {
+    font-size: 1rem;
+    font-weight: 650;
+}
+
+.overview-page .transaction-info-list .transaction-icon {
+    padding: 5px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--overview-muted) 11%, transparent);
+}
+
+.overview-page .main-tabbar {
+    --f7-toolbar-bg-color: transparent;
+    --f7-toolbar-border-color: transparent;
+}
+
+.overview-page .main-tabbar .toolbar-inner {
+    inset-inline: max(12px, var(--f7-safe-area-left)) max(12px, var(--f7-safe-area-right));
+    width: auto;
+    min-height: 56px;
+    bottom: calc(10px + var(--f7-safe-area-bottom));
+    top: auto;
+    border-radius: 25px;
+    background: var(--overview-bar);
+    box-shadow: var(--overview-shadow);
+    backdrop-filter: blur(18px);
+}
+
+.overview-page .main-tabbar .toolbar-inner .link {
+    color: var(--overview-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .overview-page .main-tabbar .link i {
+        transition: transform 180ms ease;
+    }
+
+    .overview-page .main-tabbar .link:active i {
+        transform: scale(0.91);
+    }
 }
 
 .overview-page .mobile-overview-dashboard {
-    padding-block: 12px 20px;
+    padding-block: 8px 36px;
     font-variant-numeric: tabular-nums;
 }
 
@@ -387,13 +457,8 @@ init();
     height: 38px;
     justify-content: center;
     border-radius: 13px;
-    color: #465dd4;
-    background: #edf0ff;
-}
-
-.dark .overview-page .period-summary .item-media {
-    color: #a9b9ff;
-    background: #29314c;
+    color: var(--overview-accent);
+    background: color-mix(in srgb, var(--overview-accent) 10%, transparent);
 }
 
 .overview-page .period-summary .item-media i {
@@ -451,8 +516,8 @@ init();
     font-size: 24px;
     text-align: center;
     border-radius: 15px;
-    color: white;
-    background: linear-gradient(135deg, #3474e6, #6846db);
+    color: var(--overview-plus-text);
+    background: var(--overview-plus);
     box-shadow: 0 3px 9px rgba(68, 83, 205, 0.28);
 }
 

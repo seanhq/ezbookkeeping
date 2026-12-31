@@ -194,6 +194,20 @@ describe('desktop overview layout', () => {
 });
 
 describe('mobile overview layout', () => {
+    test('loads daily expenses and recent entries only when the widgets are present', () => {
+        const defaults = getOverviewDataRequirements(parseMobileOverviewLayout(''), MOBILE_OVERVIEW_WIDGET_DEFINITIONS);
+        expect(defaults[OverviewWidgetDataRequirement.CurrentMonthTransactions]).toBe(true);
+        expect(defaults[OverviewWidgetDataRequirement.RecentTransactions]).toBe(true);
+
+        const custom = normalizeMobileOverviewLayout({
+            widgets: [{ id: 'mine', type: OverviewWidgetType.CurrentMonthOverview, settings: { height: 1 } }]
+        });
+        const requirements = getOverviewDataRequirements(custom, MOBILE_OVERVIEW_WIDGET_DEFINITIONS);
+        expect(requirements[OverviewWidgetDataRequirement.CurrentMonthTransactions]).toBeUndefined();
+        expect(requirements[OverviewWidgetDataRequirement.RecentTransactions]).toBeUndefined();
+        expect(custom.widgets).toHaveLength(1);
+    });
+
     test('keeps the single-column order and ignores duplicate widgets', () => {
         const layout = normalizeMobileOverviewLayout({
             widgets: [
@@ -250,7 +264,11 @@ describe('mobile overview layout', () => {
         const layout = parseMobileOverviewLayout(json);
 
         expect(serializeMobileOverviewLayout(layout)).toBe(serializeMobileOverviewLayout(DEFAULT_MOBILE_OVERVIEW_LAYOUT));
-        expect(getOverviewDataRequirements(layout, MOBILE_OVERVIEW_WIDGET_DEFINITIONS)).toEqual({[OverviewWidgetDataRequirement.TransactionOverview]: true});
+        expect(getOverviewDataRequirements(layout, MOBILE_OVERVIEW_WIDGET_DEFINITIONS)).toEqual({
+            [OverviewWidgetDataRequirement.TransactionOverview]: true,
+            [OverviewWidgetDataRequirement.CurrentMonthTransactions]: true,
+            [OverviewWidgetDataRequirement.RecentTransactions]: true
+        });
     });
 
     test('empty setting uses a cloned default layout', () => {

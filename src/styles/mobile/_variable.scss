@@ -53,3 +53,34 @@
     --f7-theme-color-shade: var(--f7-color-gray-shade);
     --f7-theme-color-tint: var(--f7-color-gray-tint);
 }
+
+html.ios {
+    --f7-page-bg-color: #edf5fb;
+    --f7-list-inset-border-radius: 20px;
+    --ebk-primary-color: 23, 107, 184;
+    --ebk-list-panel: #fff;
+    --ebk-list-line: #16386216;
+}
+
+html.ios.dark {
+    --f7-page-bg-color: #090f20;
+    --ebk-primary-color: 129, 239, 223;
+    --ebk-list-panel: #151f36;
+    --ebk-list-line: #c5dcff19;
+}
+
+.ios .page .list.inset {
+    --f7-list-strong-bg-color: var(--ebk-list-panel);
+    --f7-list-item-border-color: var(--ebk-list-line);
+}
+
+.ios .transaction-info-list.inset {
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 5px 20px #1325490c, 0 0 0 1px var(--ebk-list-line);
+}
+
+.transaction-month-list .transaction-icon {
+    background: var(--ebk-list-line);
+    border-radius: 12px;
+    box-shadow: 0 0 0 4px var(--ebk-list-line);
+}

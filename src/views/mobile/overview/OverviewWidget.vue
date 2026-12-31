@@ -45,6 +45,9 @@
                                      :item-count="widget.settings['itemCount'] as number"
                                      v-else-if="widget.type === OverviewWidgetType.ExpenseCategoryRanking" />
 
+    <expense-trend-widget :loading="loading" :title="widgetTitle"
+                          v-else-if="widget.type === OverviewWidgetType.IncomeExpenseTrend" />
+
     <recent-transactions-widget :loading="loading" :editing="editing" :title="widgetTitle"
                                 :show-title="widget.settings['showTitle'] as boolean"
                                 :item-count="widget.settings['itemCount'] as number"
@@ -81,6 +84,7 @@ import MonthlyExpenseProgressWidget from './widgets/MonthlyExpenseProgressWidget
 import PeriodIncomeExpenseWidget from './widgets/PeriodIncomeExpenseWidget.vue';
 import PeriodNetIncomeAndSavingsRateWidget from './widgets/PeriodNetIncomeAndSavingsRateWidget.vue';
 import ExpenseCategoryRankingWidget from './widgets/ExpenseCategoryRankingWidget.vue';
+import ExpenseTrendWidget from './widgets/ExpenseTrendWidget.vue';
 import RecentTransactionsWidget from './widgets/RecentTransactionsWidget.vue';
 import TransactionCalendarWidget from './widgets/TransactionCalendarWidget.vue';
 import AddTransactionButtonWidget from './widgets/AddTransactionButtonWidget.vue';
